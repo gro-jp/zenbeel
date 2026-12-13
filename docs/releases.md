@@ -28,30 +28,10 @@ The helper uses the highest numeric release tag, ignores unrelated tags, and
 rejects malformed numeric release tags. It only prints/checks the next counter;
 it never changes files, creates a tag, or publishes a release.
 
-## Current automation
+## Publication
 
-The `Release readiness` workflow can be run manually against `main` with a
-candidate tag. It checks the counter and repository foundation. It has read-only
-permissions and does not build binaries, deploy services, create tags, or publish
-releases. CI runs automatically on PRs and after merges.
+Update `VERSION`, the workspace version, `CHANGELOG.md` and `docs/releases/vA.B.C.md` in a PR. `CI` builds and verifies all target archives and container images on every PR and merge. A successful protected-main CI push triggers `Release`, which downloads artifacts from that run and validates their exact source commit before creating the annotated tag and draft release. Only a complete, verified draft is published.
 
-There is no released application yet. Changes remain under `Unreleased` in
-[CHANGELOG.md](../CHANGELOG.md), and no tag is reserved by this bootstrap.
+The first release is v0.0.1. Subsequent counters are allocated with `scripts/release_version.py`; never skip or reuse a published counter. The pipeline serializes publication and tolerates retries without overwriting published tags or assets. Release artifacts include complete project/dependency licenses, SHA-256 checksums and the tested source SHA. Signing/notarization is not configured in v0.0.1.
 
-## Future publication requirements
-
-When application implementation is ready, publication must:
-
-1. Start from a reviewed PR merged into protected `main` with every required
-   unit, integration, and end-to-end test passing.
-2. Use the next counter consistently across workspace/native package metadata,
-   the changelog, release notes, and the annotated Git tag.
-3. Publish only the exact commit whose CI and artifact checks passed.
-4. Package complete license texts, dependency notices, and checksums with the artifacts.
-5. Serialize publication to prevent two runs consuming the same counter.
-6. Retry idempotently and never move or overwrite a published tag or artifact.
-
-Any version or changelog update must itself go through a PR. Release automation
-must not bypass branch protection or push version commits directly to `main`.
-Build, signing, package distribution, and deployment jobs will be implemented
-when their real targets and test environments exist.
+`Release readiness` remains a read-only manual preview of the next counter. All source/version changes go through PRs; administrators and release automation have no direct-push bypass to main.

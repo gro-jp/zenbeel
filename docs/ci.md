@@ -4,8 +4,7 @@
 
 The `CI` workflow runs automatically for every pull request, for every merge to
 `main`, and on manual dispatch. There are no path filters that could leave a
-required check pending. It validates the repository foundation now; application
-builds and test execution activate as the corresponding implementations arrive.
+required check pending. It builds and tests the implemented Rust/HARM application, all four native release targets, and Docker/Kubernetes deployments. Native mobile lanes activate when those applications are implemented.
 
 The required **Merge gate** runs even after failures and cancellations. It
 requires repository checks and every applicable test lane to succeed. A skipped
@@ -26,18 +25,14 @@ automatically deleted after merge. There is no direct-push release bot bypass.
 - Compose configuration and committed whitespace.
 - Rejection of Node application manifests and accidentally tracked local state.
 
-With no `Cargo.toml`, there is no Rust dependency graph for `cargo deny` to check.
-The Rust quality lane activates with the workspace and runs `cargo deny check
-licenses`, formatting, warning-free Clippy, and generated-contract validation.
-Commit `Cargo.lock` when introducing the workspace. The license allowlist in
-`deny.toml` includes build and development dependencies.
+The Rust quality lane runs the mandatory dependency license gate, formatting, warning-free Clippy and generated design-token checks. Unit/integration tests are written before implementation; acceptance tests exercise real browsers, services and encrypted files. No line-coverage percentage is claimed.
 
 ## Test lane contract
 
 The workflow detects source files and manifests, not just test directory
 existence. Adding code makes the applicable lanes mandatory. Missing test
 entrypoints fail with an explicit error rather than being treated as passing
-tests. There are no placeholder passing application tests in this scaffold.
+tests. There are no placeholder passing application tests in the pipeline.
 
 | Lane | Runner | Command or required harness |
 | --- | --- | --- |
@@ -91,7 +86,8 @@ publish sanitized failure diagnostics when the real suites are introduced.
 
 ## Delivery
 
-The separate manual `Release readiness` workflow validates a candidate counter
-on `main` with read-only permissions. It does not build, tag, release, or deploy.
-See [the release policy](releases.md) for the requirements that future publication
-automation must meet, including the protected-main PR rule.
+The `Package` matrix builds macOS Intel/Apple Silicon and Linux x64/ARM64 archives. Linux jobs build and test container images; the x64 job creates a kind cluster and runs browser acceptance against the shipped Kubernetes IaC. These jobs are required by **Merge gate**. PR jobs only upload temporary CI artifacts.
+
+A successful CI run for a push to `main` triggers `Release`. That workflow checks out the exact tested SHA, verifies each bundle's provenance and the complete platform set, creates checksums and an annotated sequential tag, uploads a draft release, then publishes it. Published tags/assets are never overwritten. No release job writes to `main`. See [release policy](releases.md).
+
+GitHub settings are declared in `deploy/github/repository.json`. Run `python3 scripts/github_settings.py` using the authenticated `gro-jp` account to apply them. The script selects that token for its child process without switching the active GitHub account or changing global Git configuration.
