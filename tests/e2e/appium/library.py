@@ -3,6 +3,7 @@
 """The same native library lifecycle on XCUITest and UiAutomator2."""
 import os
 import json
+import re
 import struct
 import subprocess
 import urllib.parse
@@ -160,7 +161,9 @@ class NativeLibraryTests(unittest.TestCase):
             anchor = self.element('new_note').rect
             self.driver.execute_script('mobile: dragFromToForDuration', {'duration': 0.5, 'fromX': self.driver.get_window_size()['width'] - 30, 'fromY': anchor['y'] + anchor['height'] / 2, 'toX': 30, 'toY': anchor['y'] + anchor['height'] / 2})
             self.tap('import_photo')
-            self.wait.until(lambda d: d.find_elements(AppiumBy.IOS_PREDICATE, 'type == "XCUIElementTypeImage" AND label BEGINSWITH "Photo,"'))[0].click()
+            # Photos recycles grid cells while thumbnails load. Resolve and tap
+            # within the same bounded wait, including stale-element recovery.
+            self.tap_locator(AppiumBy.IOS_PREDICATE, 'type == "XCUIElementTypeImage" AND label BEGINSWITH "Photo,"')
             query = 'Photo-'
         def imported(_):
             return next((item for item in self.items(query) if item['id'] not in previous), False)
@@ -177,13 +180,35 @@ class NativeLibraryTests(unittest.TestCase):
             self.assertFalse(self.driver.find_elements(AppiumBy.ACCESSIBILITY_ID, 'scan_document'), 'VisionKit camera capture is unavailable on this simulator')
             return
         previous = {item['id'] for item in self.items('Scan-')}
-        self.driver.execute_script('mobile: scroll', {'strategy': 'id', 'selector': 'scan_document', 'direction': 'right', 'maxSwipes': 5})
-        self.tap('scan_document'); self.tap('capture_scan')
+        def open_scanner():
+            self.driver.execute_script('mobile: scroll', {'strategy': 'id', 'selector': 'scan_document', 'direction': 'right', 'maxSwipes': 5})
+            self.tap('scan_document')
+            self.wait.until(lambda _: self.element('scan_page_count').text == '0 / 5 pages')
+        def capture(count):
+            self.tap('capture_scan')
+            self.wait.until(lambda _: self.element('scan_page_count').text == f'{count} / 5 pages')
+        open_scanner()
+        self.assertFalse(self.element('save_scan').is_enabled())
+        capture(1)
+        self.driver.back()
+        self.element('new_note')
+        self.assertEqual(previous, {item['id'] for item in self.items('Scan-')}, 'Cancel must not upload a partial scan')
+        open_scanner()
+        for count in range(1, 4): capture(count)
+        self.tap('review_scan_page_2')
+        self.assertTrue(self.element('reviewed_scan_page').is_displayed())
+        self.tap('remove_scan_page_2')
+        self.wait.until(lambda _: self.element('scan_page_count').text == '2 / 5 pages')
+        self.assertEqual(previous, {item['id'] for item in self.items('Scan-')}, 'Capture must remain local until Save PDF')
+        self.tap('save_scan')
         def scanned(_):
             return next((item for item in self.items('Scan-') if item['id'] not in previous), False)
         item = self.wait.until(scanned)
         with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/files/' + item['id'] + '/download', timeout=5) as response:
-            self.assertTrue(response.read().startswith(b'%PDF-'))
+            pdf = response.read()
+        self.assertTrue(pdf.startswith(b'%PDF-'))
+        self.assertEqual(2, len(re.findall(rb'/Type\s*/Page\b', pdf)), 'The saved scan must contain two PDF page objects')
+        Path('artifacts/mobile/appium-android-scan.pdf').write_bytes(pdf)
         self.search(item['name']); self.assertTrue(self.element('item_' + item['name']).is_displayed())
 
     def test_offline_error_is_visible_and_connection_can_recover(self):

@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+appId: org.zenbeel.app
+---
+- launchApp:
+    permissions:
+      android.permission.CAMERA: unset
+- swipe:
+    from:
+      id: import_file
+    direction: LEFT
+    duration: 500
+- tapOn:
+    id: scan_document
+    enabled: true
+- tapOn:
+    id: 'com.android.permissioncontroller:id/permission_allow_foreground_only_button'
+- extendedWaitUntil:
+    visible:
+      id: scan_page_count
+      text: '0 / 5 pages'
+    timeout: 30000
+- assertVisible:
+    id: save_scan
+    enabled: false
+- extendedWaitUntil:
+    visible:
+      id: capture_scan
+      enabled: true
+    timeout: 30000
+- tapOn:
+    id: capture_scan
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: scan_page_count
+      text: '1 / 5 pages'
+    timeout: 30000
+- tapOn:
+    id: capture_scan
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: scan_page_count
+      text: '2 / 5 pages'
+    timeout: 30000
+- tapOn:
+    id: capture_scan
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: scan_page_count
+      text: '3 / 5 pages'
+    timeout: 30000
+- tapOn:
+    id: capture_scan
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: scan_page_count
+      text: '4 / 5 pages'
+    timeout: 30000
+- tapOn:
+    id: capture_scan
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: scan_page_count
+      text: '5 / 5 pages'
+    timeout: 30000
+- assertVisible:
+    id: capture_scan
+    enabled: false
+- tapOn:
+    id: review_scan_page_2
+- assertVisible:
+    id: reviewed_scan_page
+- tapOn:
+    id: remove_scan_page_2
+- assertVisible:
+    id: scan_page_count
+    text: '4 / 5 pages'
+- assertVisible:
+    id: capture_scan
+    enabled: true
+- tapOn:
+    id: save_scan
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: new_note
+    timeout: 30000
+- tapOn:
+    id: search_input
+    # Place the caret after the previous short filename filter before backspace.
+    point: '95%,50%'
+- eraseText
+- inputText: Scan-
+- assertVisible:
+    id: search_input
+    text: 'Scan-'
+- hideKeyboard
+- tapOn:
+    id: search_button
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: 'item_Scan-.*\.pdf'
+    timeout: 30000
+- takeScreenshot: artifacts/mobile/maestro-scanner

@@ -412,6 +412,31 @@ async fn web_and_api_cover_real_local_file_operations_and_security() {
             );
         }
     }
+    for action in [
+        "scanner",
+        "scan_capture",
+        "scan_page_added",
+        "scan_review",
+        "scan_remove",
+        "scan_camera",
+        "scan_save",
+        "scan_cancel",
+        "scan_error",
+    ] {
+        event["action"] = serde_json::json!(action);
+        assert_eq!(
+            client
+                .post(format!("{base}/api/v1/rum"))
+                .header("x-zenbeel-csrf", csrf)
+                .json(&event)
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            202,
+            "scanner telemetry action {action} must reach OTLP"
+        );
+    }
     for (field, value) in [
         ("platform", "untrusted"),
         ("action", "private-filename.jpg"),

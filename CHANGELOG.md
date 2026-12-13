@@ -6,6 +6,14 @@ version compatibility.
 
 ## Unreleased
 
+## v0.0.3 — 2026-12-13
+
+### Added
+
+- Android document scans of up to five pages, thumbnail review, page removal and explicit Save PDF.
+- Bounded in-memory scan sessions, sampled camera images, PDF output limits and cancellation cleanup.
+- Test-first scan lifecycle and PDF validation, plus real multi-page Maestro and Appium acceptance.
+
 ## v0.0.2 — 2026-12-13
 
 ### Added
