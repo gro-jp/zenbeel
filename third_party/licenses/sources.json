@@ -1,112 +1,101 @@
 {
   "crc-catalog@2.5.0": {
     "commit": "ed4ad631f22b05055c21a3a4127eb7cf6d75bb62",
-    "selected_license": "MIT",
     "files": [
       {
         "file": "akhilles-crc-catalog-ed4ad631f22b-MIT.txt",
-        "url": "https://raw.githubusercontent.com/akhilles/crc-catalog/ed4ad631f22b05055c21a3a4127eb7cf6d75bb62/LICENSES/MIT.txt",
-        "sha256": "5ef8fcfb6cccec8fcae043c834099a60c8b7406408db576e026d2b7e67dc5cf5"
+        "sha256": "5ef8fcfb6cccec8fcae043c834099a60c8b7406408db576e026d2b7e67dc5cf5",
+        "url": "https://raw.githubusercontent.com/akhilles/crc-catalog/ed4ad631f22b05055c21a3a4127eb7cf6d75bb62/LICENSES/MIT.txt"
       }
-    ]
+    ],
+    "selected_license": "MIT"
   },
   "maud@0.27.0": {
     "commit": "fb193d31462eea63eabfa705c93ccc56f5bb1eac",
-    "selected_license": "MIT",
     "files": [
       {
         "file": "lambda-fairy-maud-fb193d31462e-LICENSE-MIT",
-        "url": "https://raw.githubusercontent.com/lambda-fairy/maud/fb193d31462eea63eabfa705c93ccc56f5bb1eac/LICENSE-MIT",
-        "sha256": "8764a597675778ddfd4e25f81b08a05dbcf089ac05662df7613fe67f150e3aa2"
+        "sha256": "8764a597675778ddfd4e25f81b08a05dbcf089ac05662df7613fe67f150e3aa2",
+        "url": "https://raw.githubusercontent.com/lambda-fairy/maud/fb193d31462eea63eabfa705c93ccc56f5bb1eac/LICENSE-MIT"
       }
-    ]
+    ],
+    "selected_license": "MIT"
   },
   "maud_macros@0.27.0": {
     "commit": "fb193d31462eea63eabfa705c93ccc56f5bb1eac",
-    "selected_license": "MIT",
     "files": [
       {
         "file": "lambda-fairy-maud-fb193d31462e-LICENSE-MIT",
-        "url": "https://raw.githubusercontent.com/lambda-fairy/maud/fb193d31462eea63eabfa705c93ccc56f5bb1eac/LICENSE-MIT",
-        "sha256": "8764a597675778ddfd4e25f81b08a05dbcf089ac05662df7613fe67f150e3aa2"
+        "sha256": "8764a597675778ddfd4e25f81b08a05dbcf089ac05662df7613fe67f150e3aa2",
+        "url": "https://raw.githubusercontent.com/lambda-fairy/maud/fb193d31462eea63eabfa705c93ccc56f5bb1eac/LICENSE-MIT"
       }
-    ]
+    ],
+    "selected_license": "MIT"
   },
-  "opentelemetry@0.31.0": {
-    "commit": "285dc925f98403ff426acc70968f104dc820d4f2",
-    "selected_license": "Apache-2.0",
+  "opentelemetry-appender-tracing@0.32.0": {
+    "commit": "ec289cb3c6f8260951699c51df968560943c1451",
     "files": [
       {
-        "file": "open-telemetry-opentelemetry-rust-285dc925f984-LICENSE",
-        "url": "https://raw.githubusercontent.com/open-telemetry/opentelemetry-rust/285dc925f98403ff426acc70968f104dc820d4f2/LICENSE",
-        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        "file": "open-telemetry-opentelemetry-rust-ec289cb3c6f8-LICENSE",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "url": "https://raw.githubusercontent.com/open-telemetry/opentelemetry-rust/ec289cb3c6f8260951699c51df968560943c1451/LICENSE"
       }
-    ]
+    ],
+    "selected_license": "Apache-2.0"
   },
-  "opentelemetry-appender-tracing@0.31.1": {
-    "commit": "00f97c948e95beb7b2c966fcdb5f946c2a89baeb",
-    "selected_license": "Apache-2.0",
+  "opentelemetry-http@0.32.0": {
+    "commit": "ec289cb3c6f8260951699c51df968560943c1451",
     "files": [
       {
-        "file": "open-telemetry-opentelemetry-rust-00f97c948e95-LICENSE",
-        "url": "https://raw.githubusercontent.com/open-telemetry/opentelemetry-rust/00f97c948e95beb7b2c966fcdb5f946c2a89baeb/LICENSE",
-        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        "file": "open-telemetry-opentelemetry-rust-ec289cb3c6f8-LICENSE",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "url": "https://raw.githubusercontent.com/open-telemetry/opentelemetry-rust/ec289cb3c6f8260951699c51df968560943c1451/LICENSE"
       }
-    ]
+    ],
+    "selected_license": "Apache-2.0"
   },
-  "opentelemetry-http@0.31.0": {
-    "commit": "285dc925f98403ff426acc70968f104dc820d4f2",
-    "selected_license": "Apache-2.0",
+  "opentelemetry-otlp@0.32.0": {
+    "commit": "ec289cb3c6f8260951699c51df968560943c1451",
     "files": [
       {
-        "file": "open-telemetry-opentelemetry-rust-285dc925f984-LICENSE",
-        "url": "https://raw.githubusercontent.com/open-telemetry/opentelemetry-rust/285dc925f98403ff426acc70968f104dc820d4f2/LICENSE",
-        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        "file": "open-telemetry-opentelemetry-rust-ec289cb3c6f8-LICENSE",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "url": "https://raw.githubusercontent.com/open-telemetry/opentelemetry-rust/ec289cb3c6f8260951699c51df968560943c1451/LICENSE"
       }
-    ]
+    ],
+    "selected_license": "Apache-2.0"
   },
-  "opentelemetry-otlp@0.31.1": {
-    "commit": "febe718fa9ad80c281a82f754e399d3ba6c40c26",
-    "selected_license": "Apache-2.0",
+  "opentelemetry@0.32.0": {
+    "commit": "ec289cb3c6f8260951699c51df968560943c1451",
     "files": [
       {
-        "file": "open-telemetry-opentelemetry-rust-febe718fa9ad-LICENSE",
-        "url": "https://raw.githubusercontent.com/open-telemetry/opentelemetry-rust/febe718fa9ad80c281a82f754e399d3ba6c40c26/LICENSE",
-        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        "file": "open-telemetry-opentelemetry-rust-ec289cb3c6f8-LICENSE",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "url": "https://raw.githubusercontent.com/open-telemetry/opentelemetry-rust/ec289cb3c6f8260951699c51df968560943c1451/LICENSE"
       }
-    ]
+    ],
+    "selected_license": "Apache-2.0"
   },
-  "opentelemetry-proto@0.31.0": {
-    "commit": "285dc925f98403ff426acc70968f104dc820d4f2",
-    "selected_license": "Apache-2.0",
+  "opentelemetry_sdk@0.32.1": {
+    "commit": "284a37d93b3856e1975c2807ba3af1421ebd9b52",
     "files": [
       {
-        "file": "open-telemetry-opentelemetry-rust-285dc925f984-LICENSE",
-        "url": "https://raw.githubusercontent.com/open-telemetry/opentelemetry-rust/285dc925f98403ff426acc70968f104dc820d4f2/LICENSE",
-        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        "file": "open-telemetry-opentelemetry-rust-284a37d93b38-LICENSE",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "url": "https://raw.githubusercontent.com/open-telemetry/opentelemetry-rust/284a37d93b3856e1975c2807ba3af1421ebd9b52/LICENSE"
       }
-    ]
-  },
-  "opentelemetry_sdk@0.31.0": {
-    "commit": "285dc925f98403ff426acc70968f104dc820d4f2",
-    "selected_license": "Apache-2.0",
-    "files": [
-      {
-        "file": "open-telemetry-opentelemetry-rust-285dc925f984-LICENSE",
-        "url": "https://raw.githubusercontent.com/open-telemetry/opentelemetry-rust/285dc925f98403ff426acc70968f104dc820d4f2/LICENSE",
-        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
-      }
-    ]
+    ],
+    "selected_license": "Apache-2.0"
   },
   "tonic-prost@0.14.10": {
     "commit": "d58edc2d0013a5a8644209555423416ce4594202",
-    "selected_license": "MIT",
     "files": [
       {
         "file": "grpc-grpc-rust-d58edc2d0013-LICENSE",
-        "url": "https://raw.githubusercontent.com/grpc/grpc-rust/d58edc2d0013a5a8644209555423416ce4594202/LICENSE",
-        "sha256": "5c686e0f7978412b49187ae0e9f77e9b52eea9d8d2e6c0de8694b35817d873b1"
+        "sha256": "5c686e0f7978412b49187ae0e9f77e9b52eea9d8d2e6c0de8694b35817d873b1",
+        "url": "https://raw.githubusercontent.com/grpc/grpc-rust/d58edc2d0013a5a8644209555423416ce4594202/LICENSE"
       }
-    ]
+    ],
+    "selected_license": "MIT"
   }
 }

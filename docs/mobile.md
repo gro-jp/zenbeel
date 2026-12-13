@@ -38,6 +38,8 @@ Authentication is deferred to external Keycloak. The clients accept only loopbac
 
 Android requires JDK 17, Android SDK 35, and its platform/build tools. The checked-in Gradle wrapper pins Gradle and verifies its distribution checksum. Dependency versions are locked.
 
+API 35 is the preview's tested target, not a claim of current Play Store eligibility. Lint treats warnings as errors; only remote dependency freshness and the latest-target advisory are excluded. API compatibility, permissions, security and expired-target checks remain enabled. SDK and dependency upgrades go through reviewed compatibility runs.
+
 ```sh
 cd apps/android
 ./gradlew --no-daemon :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:exportRuntimeDependencies

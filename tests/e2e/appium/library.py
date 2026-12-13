@@ -29,8 +29,9 @@ class NativeLibraryTests(unittest.TestCase):
                 'platformName': 'iOS', 'appium:automationName': 'XCUITest',
                 'appium:udid': os.environ['ZENBEEL_DEVICE'], 'appium:bundleId': 'org.zenbeel.app',
                 'appium:processArguments': {'args': ['--workspace', os.environ['ZENBEEL_MOBILE_URL']]},
-                'appium:useNewWDA': True, 'appium:showXcodeLog': True,
-                'appium:wdaLaunchTimeout': 180000, 'appium:newCommandTimeout': 180,
+                'appium:useNewWDA': True, 'appium:showXcodeLog': True, 'appium:isHeadless': True,
+                'appium:wdaLaunchTimeout': 300000, 'appium:newCommandTimeout': 180,
+                'appium:derivedDataPath': str(Path('artifacts/appium-ios-build').resolve()),
             })
         else:
             options = UiAutomator2Options().load_capabilities({
@@ -45,6 +46,14 @@ class NativeLibraryTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls): cls.driver.quit()
+
+    def setUp(self):
+        # A failed system picker must not leave subsequent cases behind its sheet.
+        self.driver.terminate_app('org.zenbeel.app')
+        self.driver.activate_app('org.zenbeel.app')
+        self.tap('settings_tab')
+        address = os.environ['ZENBEEL_MOBILE_URL'] if PLATFORM == 'ios' else 'http://127.0.0.1:7140'
+        self.fill('workspace_url', address); self.tap('connect_workspace'); self.tap('library_tab')
 
     def element(self, identifier):
         strategy = AppiumBy.ACCESSIBILITY_ID if PLATFORM == 'ios' else AppiumBy.ID
@@ -71,11 +80,10 @@ class NativeLibraryTests(unittest.TestCase):
         self.fill('name_input', renamed); self.tap('save_name'); self.search(renamed)
         self.tap('item_' + renamed); self.tap('share_item')
         if PLATFORM == 'ios':
-            self.wait.until(lambda d: d.find_elements(AppiumBy.CLASS_NAME, 'XCUIElementTypeCollectionView'))
             # Dismiss the system activity controller without sending to any recipient.
-            close = self.driver.find_elements(AppiumBy.ACCESSIBILITY_ID, 'Close')
-            if close: close[0].click()
-            else: self.driver.execute_script('mobile: swipe', {'direction': 'down'})
+            close = self.wait.until(lambda d: next((e for e in d.find_elements(AppiumBy.IOS_PREDICATE, 'type == "XCUIElementTypeButton" AND label == "Close"') if e.is_displayed()), False))
+            close.click()
+            self.wait.until(lambda _: self.element('library_tab').is_displayed())
         else:
             self.wait.until(lambda d: d.current_package != 'org.zenbeel.app' or d.find_elements(AppiumBy.ID, 'android:id/resolver_list'))
             self.driver.back()
@@ -105,6 +113,9 @@ class NativeLibraryTests(unittest.TestCase):
             original = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 32, 32, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress((b'\0' + b'\x18\x70\xc8' * 32) * 32)) + chunk(b'IEND', b'')
             fixture = Path('artifacts/mobile/import-' + marker + '.png'); fixture.parent.mkdir(parents=True, exist_ok=True); fixture.write_bytes(original)
             subprocess.run(['xcrun', 'simctl', 'addmedia', os.environ['ZENBEEL_DEVICE'], str(fixture)], check=True)
+            # The horizontal action strip extends beyond a phone's viewport.
+            anchor = self.element('new_note').rect
+            self.driver.execute_script('mobile: dragFromToForDuration', {'duration': 0.5, 'fromX': self.driver.get_window_size()['width'] - 30, 'fromY': anchor['y'] + anchor['height'] / 2, 'toX': 30, 'toY': anchor['y'] + anchor['height'] / 2})
             self.tap('import_photo')
             self.wait.until(lambda d: d.find_elements(AppiumBy.IOS_PREDICATE, 'type == "XCUIElementTypeCell" AND label CONTAINS "Photo"'))[0].click()
             query = 'Photo-'

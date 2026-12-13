@@ -17,6 +17,10 @@ version compatibility.
 - Required native unit/integration/instrumentation, Maestro and Appium CI on both platforms; isolated devices, databases and OTLP acceptance fixtures.
 - Android development APK and Apple Silicon iOS simulator release bundle, runtime license inventory and preserved notices.
 
+### Fixed
+
+- Updated OpenTelemetry to reject oversized incoming baggage before allocating its entries, with a regression test for the request boundary.
+
 ### Scope
 
 - Local connected workspace only; Keycloak, offline/background sync, provider mounts, share extensions, OCR and advanced scanner editing remain deferred.

@@ -20,6 +20,10 @@ android {
         // Dependency upgrades arrive as reviewed Dependabot PRs. A remote latest-version
         // lookup must not make a locked, previously tested commit fail nondeterministically.
         disable += "GradleDependency"
+        // This local preview targets the API 35 emulator tested in CI. A newer
+        // SDK requires its own compatibility run before changing this contract.
+        // Keep API misuse, permission and target-expiry checks enabled.
+        disable += "OldTargetApi"
     }
     packaging { resources.excludes += setOf("META-INF/AL2.0", "META-INF/LGPL2.1") }
 }

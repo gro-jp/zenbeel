@@ -30,14 +30,15 @@ def start(state, target):
     else:
         sdk = Path(os.environ.get('ANDROID_HOME', str(Path.home() / 'Library/Android/sdk')))
         if not (sdk / 'cmdline-tools/latest/bin/sdkmanager').exists(): raise SystemExit('Android command-line tools are required')
-        image = 'system-images;android-35;default;x86_64'
+        abi = 'arm64-v8a' if platform.system() == 'Darwin' and platform.machine() == 'arm64' else 'x86_64'
+        image = 'system-images;android-35;default;' + abi
         run(str(sdk / 'cmdline-tools/latest/bin/sdkmanager'), 'platform-tools', 'emulator', 'platforms;android-35', 'build-tools;35.0.0', image, timeout=900)
         avd = state / 'avd'; avd.mkdir(exist_ok=True)
         env['ANDROID_AVD_HOME'] = str(avd)
-        run(str(sdk / 'cmdline-tools/latest/bin/avdmanager'), 'create', 'avd', '--name', 'Zenbeel_CI', '--package', image, '--device', 'pixel_7', input='no\n', text=True, env=env)
+        run(str(sdk / 'cmdline-tools/latest/bin/avdmanager'), 'create', 'avd', '--force', '--name', 'Zenbeel_CI', '--package', image, '--device', 'pixel_7', input='no\n', text=True, env=env)
         device = 'emulator-5560'
         with (state / 'emulator.log').open('w') as log:
-            process = subprocess.Popen([str(sdk / 'emulator/emulator'), '-avd', 'Zenbeel_CI', '-port', '5560', '-no-window', '-no-audio', '-no-snapshot', '-no-boot-anim', '-gpu', 'swiftshader_indirect', '-memory', '2048'], env=env, stdout=log, stderr=log, start_new_session=True)
+            process = subprocess.Popen([str(sdk / 'emulator/emulator'), '-avd', 'Zenbeel_CI', '-port', '5560', '-no-window', '-no-audio', '-no-snapshot', '-no-boot-anim', '-gpu', 'swiftshader', '-feature', '-Vulkan', '-cores', '2', '-memory', '2048'], env=env, stdout=log, stderr=log, start_new_session=True)
         owner.write_text(json.dumps({'platform': target, 'device': device, 'pid': process.pid, 'adb': str(sdk / 'platform-tools/adb')}))
         adb = str(sdk / 'platform-tools/adb')
         for _ in range(180):
