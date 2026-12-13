@@ -76,8 +76,13 @@ appId: org.zenbeel.app
     timeout: 30000
 - tapOn:
     id: search_input
+    # Place the caret after the previous short filename filter before backspace.
+    point: '95%,50%'
 - eraseText
 - inputText: Scan-
+- assertVisible:
+    id: search_input
+    text: 'Scan-'
 - hideKeyboard
 - tapOn:
     id: search_button
