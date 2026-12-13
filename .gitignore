@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# OS and editor state
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+*~
+
+# Local configuration, credentials, and personal content
+.env
+.env.*
+!.env.example
+!.env.*.example
+mise.local.toml
+.mise.local.toml
+*.pem
+*.key
+*.p12
+*.p8
+*.mobileprovision
+*.keystore
+*.jks
+/.zenbeel/
+/data/
+/backups/
+/secrets/
+
+# Rust: commit Cargo.lock when the workspace is introduced
+target/
+**/*.rs.bk
+
+# Native Apple builds; commit shared schemes and Package.resolved
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.ipa
+*.dSYM/
+
+# Android / Gradle builds; keep the Gradle wrapper tracked
+.gradle/
+.kotlin/
+local.properties
+**/build/
+*.apk
+*.aab
+
+# Test output and Python tooling
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+coverage/
+playwright-report/
+test-results/
+/artifacts/
+*.log

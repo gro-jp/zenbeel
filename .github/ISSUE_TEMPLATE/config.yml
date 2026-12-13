@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and discussion
+    url: https://github.com/gro-jp/zenbeel/discussions
+    about: Ask for help or discuss ideas with the community.
+  - name: Report a security vulnerability privately
+    url: https://github.com/gro-jp/zenbeel/security/advisories/new
+    about: Keep vulnerability details and sensitive data out of public issues.

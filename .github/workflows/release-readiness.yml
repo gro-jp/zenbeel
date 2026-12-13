@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: Release readiness
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Expected next counter (for example v0.0.1); no release will be published
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-readiness
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate only; publication is deferred
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/check_repository.py
+      - run: python3 -m unittest discover -s tests -v
+      - name: Check the next version without publishing
+        env:
+          CANDIDATE: ${{ inputs.version }}
+        run: python3 scripts/release_version.py --check "$CANDIDATE"
