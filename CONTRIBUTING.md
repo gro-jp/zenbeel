@@ -1,6 +1,6 @@
 # Contributing to Zenbeel
 
-Zenbeel v0.0.1 implements a local Rust/HARM file library. Documentation reviews, tests, accessible design improvements and focused implementation proposals are welcome.
+Zenbeel implements a local Rust/HARM file library with native Android and iOS previews. Documentation reviews, tests, accessible design improvements and focused implementation proposals are welcome.
 
 ## Start here
 
@@ -87,8 +87,8 @@ covers documentation, configuration, and assets as well.
 ## Releases
 
 Versions are sequential counters, not SemVer compatibility promises. See
-[the release policy](docs/releases.md). Building and publishing releases will be
-enabled in a later implementation phase; a PR merge currently publishes nothing.
+[the release policy](docs/releases.md). A version-changing PR triggers publication
+only after the protected main commit passes the complete CI and deployment gates.
 
 Application changes also require the Rust, PostgreSQL, browser and license checks listed in [README](README.md). Write a failing behavioral test before implementing domain, parser, API or installer logic. Include the regression test with the fix. CI builds every supported release target and exercises Docker/Kubernetes installations; do not weaken these gates to merge a change.
 

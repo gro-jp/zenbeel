@@ -17,6 +17,7 @@ def inspect():
     clients = {}
     servers = []
     events = set()
+    actions = set()
     logs = False
     metrics = False
     for line in path.read_text().splitlines() if path.exists() else []:
@@ -30,6 +31,7 @@ def inspect():
                 for scope in resource.get('scopeSpans', []):
                     for span in scope.get('spans', []):
                         events.add(span['name'])
+                        actions.update((span['name'], attribute['value'].get('stringValue')) for attribute in span.get('attributes', []) if attribute['key'] == 'ui.action')
                         if span['name'] == 'mobile.request': clients[(span['traceId'], span['spanId'])] = span
         elif record['path'] == '/v1/traces':
             payload = ExportTraceServiceRequest.FromString(body)
@@ -49,12 +51,16 @@ def inspect():
                             metrics |= any(any(a.key == 'client.platform' and a.value.string_value == platform for a in point.attributes) for point in metric.sum.data_points)
     linked = [span for span in servers if (span.trace_id.hex(), span.parent_span_id.hex()) in clients]
     sessions = all(any(a.key == 'rum.sessionId' and a.value.string_value for a in span.attributes) for span in linked)
-    return len(linked), events, sessions, logs, metrics
+    return len(linked), events, actions, sessions, logs, metrics
+
+required_actions = {('mobile.screen', 'scanner')} | {('mobile.action', action) for action in (
+    'scan_capture', 'scan_page_added', 'scan_review', 'scan_remove', 'scan_save', 'scan_cancel',
+)} if platform == 'android' else set()
 
 for _ in range(90):
-    linked, events, sessions, logs, metrics = inspect()
-    if linked >= 8 and {'mobile.request', 'mobile.action', 'mobile.screen'} <= events and sessions and logs and metrics:
-        print(f'{platform}: {linked} native-to-server trace links; session propagation, screen/action spans, logs and metrics verified.')
+    linked, events, actions, sessions, logs, metrics = inspect()
+    if linked >= 8 and {'mobile.request', 'mobile.action', 'mobile.screen'} <= events and required_actions <= actions and sessions and logs and metrics:
+        print(f'{platform}: {linked} native-to-server trace links; session propagation, screen/action spans, {len(required_actions)} required scanner events, logs and metrics verified.')
         break
     time.sleep(1)
-else: raise SystemExit(f'Incomplete native telemetry: linked={linked}, events={sorted(events)}, sessions={sessions}, logs={logs}, metrics={metrics}')
+else: raise SystemExit(f'Incomplete native telemetry: linked={linked}, events={sorted(events)}, missing_actions={sorted(required_actions - actions)}, sessions={sessions}, logs={logs}, metrics={metrics}')

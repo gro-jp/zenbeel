@@ -23,6 +23,8 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 import org.zenbeel.core.InputRules
+import org.zenbeel.core.BoundedOutput
+import org.zenbeel.core.ScanSession
 
 data class SharePayload(val name: String, val bytes: ByteArray, val mime: String) {
     companion object {
@@ -49,8 +51,9 @@ data class SharePayload(val name: String, val bytes: ByteArray, val mime: String
 }
 object ScanPdf {
     fun make(images: List<Bitmap>): ByteArray {
-        require(images.isNotEmpty()) { "Scan at least one page." }
-        val output = ByteArrayOutputStream()
+        require(images.size in 1..ScanSession.MAX_PAGES) { "Scan between one and five pages." }
+        require(images.all { !it.isRecycled && maxOf(it.width, it.height) <= ScanSession.MAX_IMAGE_EDGE }) { "A scan image is too large." }
+        val output = BoundedOutput(InputRules.MAX_BYTES)
         val pdf = PdfDocument()
         try {
             images.forEachIndexed { index, image ->

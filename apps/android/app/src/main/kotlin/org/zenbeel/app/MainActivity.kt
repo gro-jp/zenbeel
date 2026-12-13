@@ -63,7 +63,13 @@ class MainActivity : ComponentActivity() {
         }
     }
     if (scanner) {
-        CameraScreen(onCancel = { scanner = false; model.activity("cancel") }, onScan = { bytes -> scanner = false; model.upload("Scan-${System.currentTimeMillis()}.pdf", bytes) }, onError = { model.error = it; scanner = false })
+        LaunchedEffect(Unit) { model.activity("scanner", screen = true) }
+        CameraScreen(
+            onCancel = { scanner = false; model.activity(model.section, screen = true) },
+            onScan = { bytes -> scanner = false; model.activity(model.section, screen = true); model.upload("Scan-${System.currentTimeMillis()}.pdf", bytes) },
+            onError = { model.error = it; scanner = false; model.activity("scan_error"); model.activity(model.section, screen = true) },
+            onActivity = { model.activity(it) },
+        )
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {

@@ -135,3 +135,7 @@ appId: org.zenbeel.app
       id: new_note
     timeout: 30000
 - takeScreenshot: artifacts/mobile/maestro-library
+- runFlow:
+    when:
+      platform: Android
+    file: scanner.yaml

@@ -1,20 +1,22 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
 # Native mobile preview
 
-Zenbeel v0.0.2 adds Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. Both talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
+Zenbeel includes Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. Version 0.0.3 adds Android multi-page scanning. Both apps talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
 
 ## Available operations
 
-Browse and search filenames, create a single-level folder or text note, import a file or photo, rename, move, download/share a copy, move to Trash, and restore. Files are limited to 25 MiB. iOS uses the system document/photo pickers, VisionKit document scanning and the system share sheet. Android uses the system document/photo pickers, CameraX capture to a one-page PDF, and the Android share chooser. Image copies shared outside the app are re-encoded without EXIF/GPS metadata; original files remain encrypted on the server.
+Browse and search filenames, create a single-level folder or text note, import a file or photo, rename, move, download/share a copy, move to Trash, and restore. Files are limited to 25 MiB. iOS uses the system document/photo pickers, VisionKit document scanning and the system share sheet. Android uses the system document/photo pickers, CameraX capture of up to five pages into one PDF, and the Android share chooser. Image copies shared outside the app are re-encoded without EXIF/GPS metadata; original files remain encrypted on the server.
 
 This preview requires a connection. Failed mutations are not silently retried because their result may be uncertain. Refresh before trying again. Background sync, resumable uploads, offline caches, FileProvider/DocumentsProvider mounts, incoming share extensions, Android quad detection/de-skew, OCR and advanced scanner editing remain future work. VisionKit camera capture needs supported physical Apple hardware; simulator CI tests multi-page PDF assembly and image privacy, but cannot exercise the physical camera.
 
+Android scans stay in memory until you choose **Save PDF**. Capture pages in order, tap a thumbnail to review it, or remove a page. Cancelling or leaving the scanner discards the pending scan without uploading. Images are sampled to at most 1600 pixels on either edge, and the PDF must fit the existing 25 MiB upload limit. There is no draft recovery after the app closes.
+
 ## Run Android
 
-Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.2-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
+Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.3-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
 
 ```sh
-adb install zenbeel-v0.0.2-android-debug.apk
+adb install zenbeel-v0.0.3-android-debug.apk
 adb reverse tcp:7140 tcp:7140
 adb shell am start -n org.zenbeel.app/.MainActivity
 ```
@@ -23,10 +25,10 @@ Select a device explicitly with `adb -s SERIAL` when more than one is attached. 
 
 ## Run iOS
 
-The release contains `zenbeel-v0.0.2-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
+The release contains `zenbeel-v0.0.3-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
 
 ```sh
-xcrun simctl install booted zenbeel-v0.0.2-ios-simulator/Zenbeel.app
+xcrun simctl install booted zenbeel-v0.0.3-ios-simulator/Zenbeel.app
 xcrun simctl launch booted org.zenbeel.app --workspace http://127.0.0.1:7140
 ```
 
