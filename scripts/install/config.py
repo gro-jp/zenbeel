@@ -122,7 +122,7 @@ def kubernetes(config, image):
         container['readinessProbe'] = probe
         container['startupProbe'] = dict(probe, failureThreshold=120)
         pod = {'containers': [container], 'volumes': [{'name': 'data', 'persistentVolumeClaim': {'claimName': name}}], 'terminationGracePeriodSeconds': 30, 'automountServiceAccountToken': False}
-        if name == 'zenbeel': pod['securityContext'] = {'runAsNonRoot': True, 'runAsUser': 10001, 'runAsGroup': 10001, 'fsGroup': 10001}
+        if name == 'zenbeel': pod['securityContext'] = {'runAsNonRoot': True, 'runAsUser': 10001, 'runAsGroup': 10001, 'fsGroup': 10001, 'fsGroupChangePolicy': 'OnRootMismatch'}
         items.append(obj('Deployment', name, {'replicas': 1, 'strategy': {'type': 'Recreate'}, 'selector': {'matchLabels': {'app': name}}, 'template': {'metadata': {'labels': {'app': name}}, 'spec': pod}}))
     items.append(obj('NetworkPolicy', 'internal', {'podSelector': {}, 'policyTypes': ['Ingress'], 'ingress': [{'from': [{'podSelector': {}}]}]}))
     return {'apiVersion': 'v1', 'kind': 'List', 'items': items}

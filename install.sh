@@ -39,7 +39,7 @@ suffix = 'apple-darwin' if system == 'Darwin' and args.mode == 'native' else 'un
 name = f'zenbeel-{version}-{arch}-{suffix}.tar.gz'
 base = f'https://github.com/gro-jp/zenbeel/releases/download/{version}/'
 with tempfile.TemporaryDirectory(prefix='zenbeel-install-') as temporary:
-    root = pathlib.Path(temporary)
+    root = pathlib.Path(temporary).resolve()
     checksums = dict(line.split('  ', 1)[::-1] for line in urllib.request.urlopen(base + 'SHA256SUMS').read().decode().splitlines())
     def download(name):
         path = root / name
@@ -54,7 +54,8 @@ with tempfile.TemporaryDirectory(prefix='zenbeel-install-') as temporary:
         for member in bundle.getmembers():
             destination = (root / member.name).resolve()
             if not destination.is_relative_to(root) or member.issym() or member.islnk() or not (member.isfile() or member.isdir()): raise SystemExit('Unsafe archive member')
-        bundle.extractall(root, filter='data' if sys.version_info >= (3, 12) else None)
+        if sys.version_info >= (3, 12): bundle.extractall(root, filter='data')
+        else: bundle.extractall(root)
     source = root / name.removesuffix('.tar.gz')
     if args.mode != 'native':
         container = download(f'zenbeel-container-{version}-{"amd64" if arch == "x86_64" else "arm64"}.tar.gz')

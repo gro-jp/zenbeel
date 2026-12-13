@@ -60,6 +60,7 @@ class InstallTests(unittest.TestCase):
             app = next(obj for obj in objects if obj['kind'] == 'Deployment' and obj['metadata']['name'] == 'zenbeel')
             pod = app['spec']['template']['spec']
             self.assertTrue(pod['securityContext']['runAsNonRoot'])
+            self.assertEqual(pod['securityContext'].get('fsGroupChangePolicy'), 'OnRootMismatch', 'Remounts must preserve the master key private file mode')
             self.assertEqual(pod['containers'][0]['readinessProbe']['exec']['command'], ['/usr/local/bin/zenbeel-server', '--healthcheck'])
             self.assertEqual(app['spec']['strategy']['type'], 'Recreate')
             self.assertNotIn('LoadBalancer', json.dumps(objects))
