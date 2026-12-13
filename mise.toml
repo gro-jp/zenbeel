@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[tools]
+rust = { version = "1.89.0", components = "rustfmt,clippy,rust-src" }
+java = "temurin-21"
+
+[env]
+DATABASE_URL = "postgres://zenbeel:zenbeel_dev_pw@127.0.0.1:5432/zenbeel"
+OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4317"
+OTEL_EXPORTER_OTLP_HTTP_ENDPOINT = "http://127.0.0.1:4318"
+OTEL_SERVICE_NAME = "zenbeel-server"
+RUST_LOG = "info,zenbeel=debug"
+
+[tasks.infra-up]
+description = "Start PostgreSQL 17 (pgvector) and ClickStack OTel/RUM stack"
+run = "docker compose -f deploy/compose.yaml up -d"
+
+[tasks.infra-down]
+description = "Stop local dev containers"
+run = "docker compose -f deploy/compose.yaml down"
+
+[tasks.codegen]
+description = "Compile design/tokens.json to CSS/Swift/Kotlin and export OpenAPI 3.1 clients"
+run = "cargo run -p xtask -- codegen"
+
+[tasks.db-migrate]
+description = "Run backward-compatible PostgreSQL + RLS migrations"
+run = "cargo run -p xtask -- db-migrate"
+
+[tasks.check]
+description = "Run formatting, clippy (-D warnings), license gate, and workspace tests"
+run = [
+  "cargo fmt --all -- --check",
+  "cargo clippy --workspace --all-targets -- -D warnings",
+  "cargo deny check licenses",
+  "cargo test --workspace"
+]
+
+[tasks.repo-check]
+description = "Validate the repository foundation before application implementation"
+run = [
+  "python3 scripts/check_repository.py",
+  "python3 -m unittest discover -s tests -v",
+  "python3 scripts/release_version.py",
+  "docker compose -f deploy/compose.yaml config --quiet"
+]

@@ -1,0 +1,230 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  repository:
+    name: Repository checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      rust: ${{ steps.plan.outputs.rust }}
+      harm: ${{ steps.plan.outputs.harm }}
+      android: ${{ steps.plan.outputs.android }}
+      ios: ${{ steps.plan.outputs.ios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect implemented components
+        id: plan
+        run: python3 scripts/ci/plan.py >> "$GITHUB_OUTPUT"
+      - name: Validate community files, data, and license declarations
+        run: python3 scripts/check_repository.py
+      - name: Test repository automation and release boundaries
+        run: python3 -m unittest discover -s tests -v
+      - name: Validate the release counter
+        run: python3 scripts/release_version.py
+      - name: Validate local infrastructure configuration
+        run: docker compose -f deploy/compose.yaml config --quiet
+      - name: Check committed whitespace
+        run: git diff --check "$(git hash-object -t tree /dev/null)" HEAD
+
+  rust-quality:
+    name: Rust quality and licenses
+    needs: repository
+    if: needs.repository.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/ci/setup_rust.sh
+      - name: Install the pinned license checker
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo +stable install --locked cargo-deny --version 0.22.3
+      - run: cargo deny check licenses
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo xtask codegen --check
+
+  rust:
+    name: Rust / ${{ matrix.suite }}
+    needs: repository
+    if: needs.repository.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [rust-unit, rust-integration, rust-e2e]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/ci/setup_rust.sh
+      - run: bash scripts/ci/run_suite.sh "${{ matrix.suite }}"
+
+  harm:
+    name: HARM / ${{ matrix.suite }}
+    needs: repository
+    if: needs.repository.outputs.harm == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [harm-unit, harm-integration, harm-e2e]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/ci/setup_rust.sh
+      - run: bash scripts/ci/run_suite.sh "${{ matrix.suite }}"
+
+  android:
+    name: Android / ${{ matrix.suite }}
+    needs: repository
+    if: needs.repository.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [android-unit, android-integration, android-e2e]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select the runner's JDK 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - run: bash scripts/ci/run_suite.sh "${{ matrix.suite }}"
+
+  ios:
+    name: iOS / ${{ matrix.suite }}
+    needs: repository
+    if: needs.repository.outputs.ios == 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [ios-unit, ios-integration, ios-e2e]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Report the Apple toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+      - run: bash scripts/ci/run_suite.sh "${{ matrix.suite }}"
+
+  mobile-android:
+    name: Android device / ${{ matrix.suite }}
+    needs: repository
+    if: needs.repository.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [maestro-android, appium-android]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select the runner's JDK 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - run: bash scripts/ci/run_suite.sh "${{ matrix.suite }}"
+
+  mobile-ios:
+    name: iOS device / ${{ matrix.suite }}
+    needs: repository
+    if: needs.repository.outputs.ios == 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [maestro-ios, appium-ios]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/ci/run_suite.sh "${{ matrix.suite }}"
+
+  playwright:
+    name: Playwright browser e2e
+    needs: repository
+    if: needs.repository.outputs.harm == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/ci/setup_rust.sh
+      - run: bash scripts/ci/run_suite.sh playwright
+
+  merge-gate:
+    name: Merge gate
+    if: always()
+    needs: [repository, rust-quality, rust, harm, android, ios, mobile-android, mobile-ios, playwright]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every applicable test lane
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          jobs = json.loads(os.environ["JOBS"])
+          components = jobs["repository"]["outputs"]
+          groups = {
+              "rust": ["rust-quality", "rust"],
+              "harm": ["harm", "playwright"],
+              "android": ["android", "mobile-android"],
+              "ios": ["ios", "mobile-ios"],
+          }
+          required = {"repository"}
+          for component, lanes in groups.items():
+              if components.get(component) == "true":
+                  required.update(lanes)
+          failed = [name for name, job in jobs.items()
+                    if job["result"] not in {"success", "skipped"}
+                    or (name in required and job["result"] != "success")]
+          for name, job in jobs.items():
+              print(f"{name}: {job['result']}")
+          if failed:
+              print(f"Merge blocked by: {', '.join(failed)}", file=sys.stderr)
+              sys.exit(1)
+          print("All applicable checks passed; absent application suites are explicitly skipped.")
+          PY

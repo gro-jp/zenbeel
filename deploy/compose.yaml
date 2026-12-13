@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: zenbeel-dev
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: zenbeel-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zenbeel
+      POSTGRES_PASSWORD: zenbeel_dev_pw
+      POSTGRES_DB: zenbeel
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zenbeel -d zenbeel"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  clickstack:
+    image: clickhouse/clickstack-all-in-one:2.40.0
+    container_name: zenbeel-clickstack
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080" # ClickStack UI (Traces, Logs, Metrics, Browser/Mobile RUM Sessions)
+      - "127.0.0.1:4317:4317" # OTLP gRPC Receiver (Rust backend, CLI, workers)
+      - "127.0.0.1:4318:4318" # OTLP HTTP Receiver (Web RUM proxy, SwiftUI/Android dev direct)
+      - "127.0.0.1:8123:8123" # ClickHouse HTTP Query Interface
+    volumes:
+      - clickstack_ch_data:/var/lib/clickhouse
+      - clickstack_db_data:/data/db
+
+volumes:
+  pg_data:
+  clickstack_ch_data:
+  clickstack_db_data:

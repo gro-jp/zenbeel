@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: Bug report
+description: Report a reproducible problem with the project or documentation.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Zenbeel is currently a foundation and specification project.
+        For vulnerabilities, use the private reporting link on the issue chooser.
+        Do not include credentials or personal data.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the observed and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include a minimal example using synthetic data.
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: Commit or version
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment and logs
+      description: Platform, tool versions, and relevant redacted output.
