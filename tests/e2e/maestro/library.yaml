@@ -121,7 +121,15 @@ appId: org.zenbeel.app
     when:
       platform: iOS
     commands:
-      - tapOn: '^(Cancel|Close)$'
+      - waitForAnimationToEnd:
+          timeout: 10000
+      - extendedWaitUntil:
+          visible: '^Cancel$'
+          timeout: 30000
+      - tapOn:
+          text: '^Cancel$'
+          enabled: true
+          retryTapIfNoChange: true
 - extendedWaitUntil:
     visible:
       id: new_note
