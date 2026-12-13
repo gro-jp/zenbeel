@@ -46,7 +46,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
         }, ContextCompat.getMainExecutor(context))
         onDispose { disposed = true; ready = false; provider?.unbindAll() }
     }
-    Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding().semantics { testTagsAsResourceId = true }) {
         Text("Scan a document", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(20.dp))
         Text("Keep the page flat and fill the frame. This first scanner saves one page as a PDF.", modifier = Modifier.padding(horizontal = 20.dp))
         AndroidView(factory = { preview }, modifier = Modifier.weight(1f).fillMaxWidth())

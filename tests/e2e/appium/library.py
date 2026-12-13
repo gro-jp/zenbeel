@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """The same native library lifecycle on XCUITest and UiAutomator2."""
 import os
-import base64
 import json
 import struct
 import subprocess
@@ -124,10 +123,20 @@ class NativeLibraryTests(unittest.TestCase):
         if PLATFORM == 'android':
             name = 'AppiumImport-' + marker + '.txt'
             original = ('Native document import ' + marker + '\n日本語\n').encode()
-            self.driver.push_file('/sdcard/Download/' + name, base64.b64encode(original).decode())
+            fixture = Path('artifacts/mobile') / name
+            fixture.parent.mkdir(parents=True, exist_ok=True); fixture.write_bytes(original)
+            adb = str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb')
+            target = '/sdcard/Download/' + name
+            device = os.environ['ZENBEEL_DEVICE']
+            subprocess.run([adb, '-s', device, 'push', str(fixture), target], check=True, capture_output=True, timeout=30)
+            self.addCleanup(subprocess.run, [adb, '-s', device, 'shell', 'rm', '--', target], check=True, capture_output=True, timeout=15)
+            # Index this exact fixture before opening DocumentsUI. The pinned
+            # Appium pushFile helper passes literal quotes to its media scanner.
+            scan = subprocess.run([adb, '-s', device, 'shell', 'am', 'broadcast', '-n', 'io.appium.settings/.receivers.MediaScannerReceiver', '-a', 'io.appium.settings.scan_media', '--es', 'path', target, '--receiver-foreground'], check=True, capture_output=True, text=True, timeout=15)
+            self.assertIn('result=-1', scan.stdout, 'The native file fixture was not indexed')
             self.tap('import_file')
             self.tap_locator(AppiumBy.ACCESSIBILITY_ID, 'Show roots')
-            self.tap_locator(AppiumBy.ANDROID_PREDICATE, 'text == "Downloads"')
+            self.tap_locator(AppiumBy.ANDROID_PREDICATE, 'resourceId == "android:id/title" AND text == "Downloads"')
             self.tap_locator(AppiumBy.ANDROID_PREDICATE, 'text == "' + name + '"')
             query = name
         else:
