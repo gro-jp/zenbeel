@@ -30,8 +30,8 @@ for archive in root.glob('zenbeel-v*.tar.gz'):
 shutil.copy2('install.sh', root / 'install.sh')
 names = {p.name for p in root.iterdir()}
 validate_names(names, version)
-write_checksums(root, names); verify_checksums(root)
 (root / 'SOURCE_COMMIT').write_text(sha + '\n')
+write_checksums(root, names | {'SOURCE_COMMIT'}); verify_checksums(root)
 tags = subprocess.check_output(['git', 'tag', '--list'], text=True).splitlines()
 if version not in tags:
     if next_version(tags) != version: raise SystemExit('Release counter is not the next sequential value')

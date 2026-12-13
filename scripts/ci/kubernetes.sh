@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT OR Apache-2.0
 set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == "true" ]] || { echo "This fixture requires a disposable GitHub Actions runner." >&2; exit 1; }
 version=$(cat VERSION)
 work=$(mktemp -d)
 python3 scripts/install/kubernetes.py --root "$work" --archive "artifacts/release/zenbeel-container-v$version-amd64.tar.gz" > "$work/kubernetes.log" 2>&1 &

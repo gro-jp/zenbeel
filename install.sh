@@ -21,6 +21,8 @@ if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>
         *) printf 'Supported systems: macOS and Linux.\n' >&2; exit 1 ;;
     esac
 fi
+# Python.org macOS installs may not have a private CA bundle; use the OS trust file.
+if [ -z "${SSL_CERT_FILE:-}" ] && [ -r /etc/ssl/cert.pem ]; then export SSL_CERT_FILE=/etc/ssl/cert.pem; fi
 python3 - "$@" <<'PY'
 import argparse, hashlib, os, pathlib, platform, subprocess, sys, tarfile, tempfile, urllib.request
 parser = argparse.ArgumentParser(description='Install Zenbeel with generated configuration and managed services')

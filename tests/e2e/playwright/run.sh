@@ -24,7 +24,7 @@ trap cleanup EXIT
 target/debug/zenbeel-server > "$work/server.log" 2>&1 &
 server_pid=$!
 for attempt in {1..120}; do
-    if curl -fsS "$ZENBEEL_BASE_URL/readyz" >/dev/null; then break; fi
+    if curl -fsS "$ZENBEEL_BASE_URL/readyz" >/dev/null 2>&1; then break; fi
     if [[ "$attempt" == 120 ]]; then cat "$work/server.log"; exit 1; fi
     sleep 0.5
 done

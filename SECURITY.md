@@ -2,10 +2,14 @@
 
 ## Project status
 
-Zenbeel currently contains specifications, configuration, and repository
-automation. No application release is available or supported for production.
-The architecture's security requirements are design goals until implemented and
-tested. A supported-version table will be added with the first release.
+The supported release line is v0.0.1. It is an early, single-workspace application without authentication. Access must remain on localhost, an SSH tunnel, or private Kubernetes port forwarding until external Keycloak support is implemented.
+
+Original file bytes are envelope-encrypted; filenames and metadata are stored in PostgreSQL. The master key is a private local file, so a host administrator or a compromised app process can decrypt the library. Back up the database, encrypted objects and master key together. v0.0.1 does not implement sharing, other privacy rings, metadata stripping or expiry policies because it exposes no sharing/export feature.
+
+| Version | Security fixes |
+| --- | --- |
+| v0.0.1 | Supported |
+| Unreleased development commits | Best effort |
 
 ## Report a vulnerability privately
 

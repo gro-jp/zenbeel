@@ -32,7 +32,7 @@ The Rust quality lane runs the mandatory dependency license gate, formatting, wa
 The workflow detects source files and manifests, not just test directory
 existence. Adding code makes the applicable lanes mandatory. Missing test
 entrypoints fail with an explicit error rather than being treated as passing
-tests. There are no placeholder passing application tests in this scaffold.
+tests. There are no placeholder passing application tests in the pipeline.
 
 | Lane | Runner | Command or required harness |
 | --- | --- | --- |

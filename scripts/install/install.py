@@ -89,8 +89,8 @@ After=docker.service network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=true
-ExecStart={python} {prefix}/scripts/install/manage.py infra-up --root {root} --prefix {prefix}
-ExecStop={python} {prefix}/scripts/install/manage.py infra-down --root {root} --prefix {prefix}
+ExecStart="{python}" "{prefix}/scripts/install/manage.py" infra-up --root "{root}" --prefix "{prefix}"
+ExecStop="{python}" "{prefix}/scripts/install/manage.py" infra-down --root "{root}" --prefix "{prefix}"
 TimeoutStartSec=600
 [Install]
 WantedBy=multi-user.target

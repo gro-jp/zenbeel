@@ -26,11 +26,20 @@ with tempfile.TemporaryDirectory() as temporary:
         shutil.copy2(name, root / name)
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
     (root / 'SOURCE_COMMIT').write_text(commit + '\n')
-    metadata = json.loads(subprocess.check_output(['cargo', 'metadata', '--locked', '--format-version', '1']))
+    metadata = json.loads(subprocess.check_output(['cargo', 'metadata', '--locked', '--format-version', '1', '--filter-platform', args.target]))
+    nodes = {node['id']: node for node in metadata['resolve']['nodes']}
+    wanted = {package['id'] for package in metadata['packages'] if package['name'] == 'zenbeel-server'}
+    pending = list(wanted)
+    while pending:
+        for dependency in nodes[pending.pop()]['deps']:
+            if not any(kind['kind'] != 'dev' for kind in dependency['dep_kinds']): continue
+            if dependency['pkg'] not in wanted:
+                wanted.add(dependency['pkg']); pending.append(dependency['pkg'])
+    fallback = json.loads(Path('third_party/licenses/sources.json').read_text())
     licenses = root / 'licenses'; licenses.mkdir()
     inventory = []
     for package in metadata['packages']:
-        if not package['source']: continue
+        if not package['source'] or package['id'] not in wanted: continue
         source = Path(package['manifest_path']).parent
         destination = licenses / f'{package["name"]}-{package["version"]}'; destination.mkdir()
         found = []
@@ -39,6 +48,14 @@ with tempfile.TemporaryDirectory() as temporary:
                 relative = path.relative_to(source)
                 (destination / relative).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(path, destination / relative); found.append(str(relative))
+        if not found:
+            entry = fallback.get(package['name'] + '@' + package['version'])
+            if not entry: raise RuntimeError(f"Missing upstream license notice: {package['name']} {package['version']}")
+            import hashlib
+            for notice in entry['files']:
+                path = Path('third_party/licenses') / notice['file']
+                if hashlib.sha256(path.read_bytes()).hexdigest() != notice['sha256']: raise RuntimeError('Vendored notice checksum mismatch')
+                shutil.copy2(path, destination / path.name); found.append(path.name)
         inventory.append({'name': package['name'], 'version': package['version'], 'license': package['license'], 'repository': package['repository'], 'files': found})
     shutil.copy2('crates/zenbeel-web-ui/assets/vendor/htmx.LICENSE', licenses / 'htmx-4.0.2-LICENSE')
     (licenses / 'inventory.json').write_text(json.dumps(inventory, indent=2) + '\n')
