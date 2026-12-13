@@ -392,6 +392,45 @@ async fn web_and_api_cover_real_local_file_operations_and_security() {
             .status(),
         403
     );
+    // Native clients use the same bounded, privacy-preserving OTLP ingress.
+    event["route"] = serde_json::json!("/api/v1/items");
+    for platform in ["ios", "android"] {
+        event["platform"] = serde_json::json!(platform);
+        for name in ["mobile.request", "mobile.action", "mobile.screen"] {
+            event["name"] = serde_json::json!(name);
+            event["action"] = serde_json::json!("library");
+            assert_eq!(
+                client
+                    .post(format!("{base}/api/v1/rum"))
+                    .header("x-zenbeel-csrf", csrf)
+                    .json(&event)
+                    .send()
+                    .await
+                    .unwrap()
+                    .status(),
+                202
+            );
+        }
+    }
+    for (field, value) in [
+        ("platform", "untrusted"),
+        ("action", "private-filename.jpg"),
+        ("route", "/?q=private"),
+    ] {
+        let mut invalid = event.clone();
+        invalid[field] = serde_json::json!(value);
+        assert_eq!(
+            client
+                .post(format!("{base}/api/v1/rum"))
+                .header("x-zenbeel-csrf", csrf)
+                .json(&invalid)
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            400
+        );
+    }
     task.abort();
     let restarted = app(config).await.unwrap();
     let download = restarted

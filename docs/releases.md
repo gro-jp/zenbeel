@@ -35,3 +35,5 @@ Update `VERSION`, the workspace version, `CHANGELOG.md` and `docs/releases/vA.B.
 The first release is v0.0.1. Subsequent counters are allocated with `scripts/release_version.py`; never skip or reuse a published counter. The pipeline serializes publication and tolerates retries without overwriting published tags or assets. Release artifacts include complete project/dependency licenses, SHA-256 checksums and the tested source SHA. Signing/notarization is not configured in v0.0.1.
 
 `Release readiness` remains a read-only manual preview of the next counter. All source/version changes go through PRs; administrators and release automation have no direct-push bypass to main.
+
+Starting with v0.0.2, the complete release set also requires the tested Android development APK and universal Intel/Apple Silicon iOS simulator bundle. APK provenance is embedded in `assets/SOURCE_COMMIT`; the iOS archive includes `SOURCE_COMMIT`. Mobile preview distribution and signing limits are described in [the mobile guide](mobile.md).

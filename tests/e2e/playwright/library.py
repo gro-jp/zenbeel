@@ -14,7 +14,10 @@ class LibraryBrowserTests(unittest.TestCase):
         with sync_playwright() as playwright:
             for engine in os.environ.get('ZENBEEL_BROWSERS', 'chromium,firefox,webkit').split(','):
                 with self.subTest(engine=engine):
-                    browser = getattr(playwright, engine).launch()
+                    # Exercise the full Chromium engine in its supported headless
+                    # mode; the separate headless-shell binary crashes on ARM CI.
+                    options = {'channel': 'chromium'} if engine == 'chromium' else {}
+                    browser = getattr(playwright, engine).launch(**options)
                     context = browser.new_context(accept_downloads=True, viewport={'width': 1400, 'height': 950})
                     page = context.new_page()
                     errors = []

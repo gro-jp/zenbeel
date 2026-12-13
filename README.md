@@ -4,16 +4,16 @@
 
 A self-hosted personal file library. Keep files in your own workspace, organize them into folders, and download the originals whenever you need them.
 
-**v0.0.1** is the first small, usable release: a Rust server and responsive HARM web interface. It supports single-level folders, one-file uploads up to 25 MiB, filename search, rename, move, download, trash, and restore. PostgreSQL stores metadata with forced row-level security; originals are envelope-encrypted with XChaCha20-Poly1305 and checked with BLAKE3. Browser, HTTP, database and storage activity emits OpenTelemetry to the included ClickStack service.
+**v0.0.2** adds native SwiftUI and Kotlin/Compose mobile previews to the Rust server and responsive HARM web interface. It supports single-level folders, one-file uploads up to 25 MiB, filename search, rename, move, download, trash, and restore. PostgreSQL stores metadata with forced row-level security; originals are envelope-encrypted with XChaCha20-Poly1305 and checked with BLAKE3. Browser, HTTP, database and storage activity emits OpenTelemetry to the included ClickStack service.
 
 **Local workspace only:** authentication is intentionally deferred to an external Keycloak integration. Native and Docker HTTP ports bind to loopback; Kubernetes uses ClusterIP and loopback port forwarding. Use an SSH tunnel for a remote server. Everyone who can reach the app has access to this workspace.
 
 ## Install
 
-Download the installer from the [release](https://github.com/gro-jp/zenbeel/releases/tag/v0.0.1), inspect it, and run:
+Download the installer from the [release](https://github.com/gro-jp/zenbeel/releases/tag/v0.0.2), inspect it, and run:
 
 ```sh
-curl -fL https://github.com/gro-jp/zenbeel/releases/download/v0.0.1/install.sh -o install-zenbeel.sh
+curl -fL https://github.com/gro-jp/zenbeel/releases/download/v0.0.2/install.sh -o install-zenbeel.sh
 sh install-zenbeel.sh
 ```
 
@@ -27,6 +27,10 @@ sh install-zenbeel.sh --mode k8s
 ```
 
 Docker and Kubernetes use release container archives; no registry account is required. Kubernetes creates an isolated kind cluster and kubeconfig by default, applies the generated manifests, and starts a loopback port forward. Existing clusters can use the [Kubernetes installer](docs/install.md#kubernetes). See the [installation guide](docs/install.md) for service control, backups, upgrades and remote access.
+
+## Native apps
+
+The [mobile guide](docs/mobile.md) covers the Android development APK, iOS simulator bundle, native builds and required Maestro/Appium tests. Both apps support library operations, system import/share, and basic document capture. Store distribution, background sync and remote authentication remain future work.
 
 ## Build and test
 
@@ -55,7 +59,7 @@ Tests cover the real database, encryption/tamper boundaries, HTTP protections, g
 
 ## Scope and community
 
-The [v0.0.1 plan](docs/v0.0.1-plan.md) defines this release. Keycloak, multi-user sharing, native SwiftUI/Kotlin apps, scanning/OCR, accounting, content search, AI sorting, nested folders and large/resumable uploads remain on the [roadmap](docs/roadmap.md). Specification documents describe future architecture, not shipping functionality. Trashed files remain recoverable; permanent deletion is not available yet.
+The [v0.0.1 plan](docs/v0.0.1-plan.md) defines the server baseline; the [mobile guide](docs/mobile.md) defines the v0.0.2 preview. Keycloak, multi-user sharing, background mobile sync, OCR, accounting, content search, AI sorting, nested folders and large/resumable uploads remain on the [roadmap](docs/roadmap.md). Specification documents describe future architecture, not shipping functionality. Trashed files remain recoverable; permanent deletion is not available yet.
 
 `main` is protected, including for administrators. Changes require PRs and the successful, up-to-date **Merge gate**. Source branches are deleted after merging. Releases use a base-100 sequential counter: `v0.0.1` … `v0.0.99`, `v0.1.0` … ([policy](docs/releases.md)). Repository settings and all deployment configuration are versioned under `deploy/`.
 

@@ -131,3 +131,36 @@ pub fn record_request(route: &str, status: u16, seconds: f64) {
         .build()
         .record(seconds, &attributes);
 }
+
+pub fn record_client_event(platform: &str, event: &str, seconds: f64) {
+    let meter = global::meter("zenbeel.rum");
+    let attributes = [
+        KeyValue::new("client.platform", platform.to_owned()),
+        KeyValue::new("client.event", event.to_owned()),
+    ];
+    meter
+        .u64_counter("client.events")
+        .build()
+        .add(1, &attributes);
+    meter
+        .f64_histogram("client.event.duration")
+        .with_unit("s")
+        .build()
+        .record(seconds, &attributes);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use opentelemetry::{baggage::BaggageExt, propagation::TextMapPropagator};
+    use opentelemetry_sdk::propagation::BaggagePropagator;
+
+    #[test]
+    fn sdk_rejects_oversized_baggage_before_parsing_members() {
+        let mut headers = HeaderMap::new();
+        let value = format!("safe=value,oversized={}", "x".repeat(8192));
+        headers.insert("baggage", value.parse().unwrap());
+        let context = BaggagePropagator::new().extract(&Headers(&headers));
+        assert_eq!(context.baggage().len(), 0);
+    }
+}

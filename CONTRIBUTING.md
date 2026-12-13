@@ -91,3 +91,5 @@ Versions are sequential counters, not SemVer compatibility promises. See
 enabled in a later implementation phase; a PR merge currently publishes nothing.
 
 Application changes also require the Rust, PostgreSQL, browser and license checks listed in [README](README.md). Write a failing behavioral test before implementing domain, parser, API or installer logic. Include the regression test with the fix. CI builds every supported release target and exercises Docker/Kubernetes installations; do not weaken these gates to merge a change.
+
+Native app changes must include failing tests before behavior changes, then pass their unit, API integration, native instrumentation, Maestro and Appium suites. See [mobile development](docs/mobile.md) for the pinned toolchains and isolated device setup. Retain upstream notices when updating Android dependencies and regenerate the checked-in license inventory.

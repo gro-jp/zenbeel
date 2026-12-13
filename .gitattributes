@@ -11,3 +11,6 @@
 *.zip binary
 *.jar binary
 *.woff2 binary
+
+# Preserve exact upstream notices and their verified hashes, including trailing newlines.
+apps/android/app/src/main/assets/third-party/** -text whitespace=-blank-at-eof

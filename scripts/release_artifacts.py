@@ -11,6 +11,8 @@ TARGETS = ['x86_64-apple-darwin', 'aarch64-apple-darwin', 'x86_64-unknown-linux-
 def validate_names(names, version):
     if not re.fullmatch(r'v(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)', version): raise ValueError('Invalid counter')
     expected = {f'zenbeel-{version}-{target}.tar.gz' for target in TARGETS} | {f'zenbeel-container-{version}-{arch}.tar.gz' for arch in ['amd64', 'arm64']} | {'install.sh'}
+    if tuple(map(int, version[1:].split('.'))) >= (0, 0, 2):
+        expected |= {f'zenbeel-{version}-android-debug.apk', f'zenbeel-{version}-ios-simulator.tar.gz'}
     if set(names) != expected: raise ValueError(f'Artifact mismatch: missing={expected-set(names)}, unexpected={set(names)-expected}')
 
 def write_checksums(root, names):

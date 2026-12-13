@@ -15,7 +15,7 @@ import urllib.request
 class ProcessTests(unittest.TestCase):
     def test_cli_health_and_sigterm(self):
         binary = Path(os.environ.get('ZENBEEL_BINARY', 'target/debug/zenbeel-server')).resolve()
-        self.assertEqual(subprocess.check_output([binary, '--version'], text=True).strip(), 'zenbeel-server 0.0.1')
+        self.assertEqual(subprocess.check_output([binary, '--version'], text=True).strip(), 'zenbeel-server ' + Path('VERSION').read_text().strip())
         self.assertNotEqual(subprocess.run([binary, '--unknown'], capture_output=True).returncode, 0)
         with tempfile.TemporaryDirectory() as root, socket.socket() as listener:
             listener.bind(('127.0.0.1', 0)); port = listener.getsockname()[1]; listener.close()

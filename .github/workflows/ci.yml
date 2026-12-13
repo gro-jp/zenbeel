@@ -130,80 +130,228 @@ jobs:
       - run: bash scripts/ci/run_suite.sh "${{ matrix.suite }}"
 
   android:
-    name: Android / ${{ matrix.suite }}
+    name: Android native / unit, integration, e2e, Maestro, Appium
     needs: repository
     if: needs.repository.outputs.android == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [android-unit, android-integration, android-e2e]
+    timeout-minutes: 90
+    env:
+      ZENBEEL_MOBILE_PLATFORM: android
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Select the runner's JDK 21
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: bash scripts/ci/setup_rust.sh
+      - uses: actions/cache@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.job }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
+      - uses: actions/cache/restore@3edfce9056124e459a23f683a21433670d47daca
+        id: mobile-cache
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ${{ runner.temp }}/zenbeel-mobile-tools
+          key: mobile-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/mobile/tools.py', 'apps/android/**/*.gradle.kts', 'apps/android/**/gradle.lockfile') }}
+          restore-keys: mobile-${{ runner.os }}-${{ runner.arch }}-
+      - name: Prepare native toolchain
         run: |
-          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
-      - run: bash scripts/ci/run_suite.sh "${{ matrix.suite }}"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          sudo chmod 666 /dev/kvm
+          python3 -m venv .venv
+          .venv/bin/pip install -r tests/e2e/appium/requirements.txt
+      - name: Unit tests
+        run: bash scripts/ci/run_suite.sh android-unit
+      - name: Start isolated PostgreSQL and the real Rust server
+        run: |
+          cargo build --locked -p zenbeel-server
+          python3 scripts/mobile/backend.py start --state "$RUNNER_TEMP/zenbeel-mobile-backend"
+      - name: API integration tests
+        run: |
+          source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
+          bash scripts/ci/run_suite.sh android-integration
+      - name: Provision an owned native device
+        run: python3 scripts/mobile/device.py start --platform android --state "$RUNNER_TEMP/zenbeel-mobile-device"
+      - name: Build the native app and test runner
+        run: |
+          cd apps/android
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:exportRuntimeDependencies
+          cd ../..
+          python3 scripts/mobile/licenses.py --check
+      - name: Install pinned Maestro and Appium tooling
+        run: python3 scripts/mobile/tools.py android --root "$RUNNER_TEMP/zenbeel-mobile-tools"
+      - name: Cache validated native dependencies and tools
+        if: steps.mobile-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ${{ runner.temp }}/zenbeel-mobile-tools
+          key: ${{ steps.mobile-cache.outputs.cache-primary-key }}
+      - name: Native UI, import/export and privacy tests
+        run: |
+          source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
+          source "$RUNNER_TEMP/zenbeel-mobile-device/device.env"
+          bash scripts/ci/run_suite.sh android-e2e
+      - name: Maestro native acceptance
+        run: |
+          source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
+          source "$RUNNER_TEMP/zenbeel-mobile-device/device.env"
+          source "$RUNNER_TEMP/zenbeel-mobile-tools/android.env"
+          bash scripts/ci/run_suite.sh maestro-android
+      - name: Appium native acceptance
+        run: |
+          source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
+          source "$RUNNER_TEMP/zenbeel-mobile-device/device.env"
+          source "$RUNNER_TEMP/zenbeel-mobile-tools/android.env"
+          bash scripts/ci/run_suite.sh appium-android
+      - name: Verify native traces, logs and metrics
+        run: |
+          source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
+          .venv/bin/python scripts/mobile/telemetry.py
+      - name: Package tested native preview
+        run: python3 scripts/mobile/package.py android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-mobile-android
+          path: artifacts/mobile-release/*
+          if-no-files-found: error
+          retention-days: 14
+      - name: Stop owned device and test services
+        if: always()
+        run: |
+          python3 scripts/mobile/device.py stop --state "$RUNNER_TEMP/zenbeel-mobile-device"
+          python3 scripts/mobile/backend.py stop --state "$RUNNER_TEMP/zenbeel-mobile-backend"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: native-test-results-android
+          include-hidden-files: true
+          path: |
+            artifacts/mobile
+            apps/android/core/build/test-results
+          retention-days: 7
 
   ios:
-    name: iOS / ${{ matrix.suite }}
+    name: iOS native / unit, integration, e2e, Maestro, Appium
     needs: repository
     if: needs.repository.outputs.ios == 'true'
     runs-on: macos-15
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [ios-unit, ios-integration, ios-e2e]
+    timeout-minutes: 90
+    env:
+      ZENBEEL_MOBILE_PLATFORM: ios
+      DEVELOPER_DIR: /Applications/Xcode_26.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Report the Apple toolchain
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: bash scripts/ci/setup_rust.sh
+      - uses: actions/cache@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.job }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
+      - uses: actions/cache/restore@3edfce9056124e459a23f683a21433670d47daca
+        id: mobile-cache
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ${{ runner.temp }}/zenbeel-mobile-tools
+          key: mobile-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/mobile/tools.py', 'apps/android/**/*.gradle.kts', 'apps/android/**/gradle.lockfile') }}
+          restore-keys: mobile-${{ runner.os }}-${{ runner.arch }}-
+      - name: Prepare native toolchain
         run: |
           xcodebuild -version
           swift --version
-      - run: bash scripts/ci/run_suite.sh "${{ matrix.suite }}"
-
-  mobile-android:
-    name: Android device / ${{ matrix.suite }}
-    needs: repository
-    if: needs.repository.outputs.android == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [maestro-android, appium-android]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Select the runner's JDK 21
+          python3 -m venv .venv
+          .venv/bin/pip install -r tests/e2e/appium/requirements.txt
+      - name: Unit tests
+        run: bash scripts/ci/run_suite.sh ios-unit
+      - name: Start isolated PostgreSQL and the real Rust server
         run: |
-          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
-      - run: bash scripts/ci/run_suite.sh "${{ matrix.suite }}"
-
-  mobile-ios:
-    name: iOS device / ${{ matrix.suite }}
-    needs: repository
-    if: needs.repository.outputs.ios == 'true'
-    runs-on: macos-15
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [maestro-ios, appium-ios]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          cargo build --locked -p zenbeel-server
+          python3 scripts/mobile/backend.py start --state "$RUNNER_TEMP/zenbeel-mobile-backend"
+      - name: API integration tests
+        run: |
+          source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
+          bash scripts/ci/run_suite.sh ios-integration
+      - name: Provision an owned native device
+        run: python3 scripts/mobile/device.py start --platform ios --state "$RUNNER_TEMP/zenbeel-mobile-device"
+      - name: Build the native app and test runner
+        run: |
+          xcodebuild -project apps/ios/Zenbeel.xcodeproj -scheme Zenbeel -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath artifacts/ios CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build-for-testing
+      - name: Install pinned Maestro and Appium tooling
+        run: python3 scripts/mobile/tools.py ios --root "$RUNNER_TEMP/zenbeel-mobile-tools"
+      - name: Cache validated native dependencies and tools
+        if: steps.mobile-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@3edfce9056124e459a23f683a21433670d47daca
         with:
-          persist-credentials: false
-      - run: bash scripts/ci/run_suite.sh "${{ matrix.suite }}"
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ${{ runner.temp }}/zenbeel-mobile-tools
+          key: ${{ steps.mobile-cache.outputs.cache-primary-key }}
+      - name: Native UI, import/export and privacy tests
+        run: |
+          source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
+          source "$RUNNER_TEMP/zenbeel-mobile-device/device.env"
+          bash scripts/ci/run_suite.sh ios-e2e
+      - name: Maestro native acceptance
+        run: |
+          source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
+          source "$RUNNER_TEMP/zenbeel-mobile-device/device.env"
+          source "$RUNNER_TEMP/zenbeel-mobile-tools/ios.env"
+          bash scripts/ci/run_suite.sh maestro-ios
+      - name: Appium native acceptance
+        run: |
+          source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
+          source "$RUNNER_TEMP/zenbeel-mobile-device/device.env"
+          source "$RUNNER_TEMP/zenbeel-mobile-tools/ios.env"
+          bash scripts/ci/run_suite.sh appium-ios
+      - name: Verify native traces, logs and metrics
+        run: |
+          source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
+          .venv/bin/python scripts/mobile/telemetry.py
+      - name: Package tested native preview
+        run: python3 scripts/mobile/package.py ios
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-mobile-ios
+          path: artifacts/mobile-release/*
+          if-no-files-found: error
+          retention-days: 14
+      - name: Stop owned device and test services
+        if: always()
+        run: |
+          python3 scripts/mobile/device.py stop --state "$RUNNER_TEMP/zenbeel-mobile-device"
+          python3 scripts/mobile/backend.py stop --state "$RUNNER_TEMP/zenbeel-mobile-backend"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: native-test-results-ios
+          include-hidden-files: true
+          path: |
+            artifacts/mobile
+            artifacts/ios/Logs/Test
+          retention-days: 7
 
   playwright:
     name: Playwright browser e2e
@@ -307,7 +455,7 @@ jobs:
   merge-gate:
     name: Merge gate
     if: always()
-    needs: [repository, rust-quality, rust, harm, android, ios, mobile-android, mobile-ios, playwright, packages]
+    needs: [repository, rust-quality, rust, harm, android, ios, playwright, packages]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -325,8 +473,8 @@ jobs:
           groups = {
               "rust": ["rust-quality", "rust"],
               "harm": ["harm", "playwright"],
-              "android": ["android", "mobile-android"],
-              "ios": ["ios", "mobile-ios"],
+              "android": ["android"],
+              "ios": ["ios"],
           }
           required = {"repository", "packages"}
           for component, lanes in groups.items():

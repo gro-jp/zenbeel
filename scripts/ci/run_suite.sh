@@ -18,8 +18,7 @@ case "${1:?A test suite name is required}" in
         exec cargo test --locked -p zenbeel-web-ui --lib
         ;;
     android-unit)
-        cd apps/android
-        exec ./gradlew --no-daemon testDebugUnitTest
+        exec python3 scripts/mobile/test.py android-unit
         ;;
     rust-integration) require_harness tests/integration/rust/run.sh ;;
     rust-e2e) require_harness tests/e2e/rust/run.sh ;;

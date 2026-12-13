@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
+import VisionKit
+import ZenbeelKit
+
+private enum Editor: String, Identifiable { case folder, note, rename, move; var id: String { rawValue } }
+
+struct LibraryView: View {
+    @ObservedObject var model: LibraryModel
+    @State private var editor: Editor?
+    @State private var selected: ZenbeelKit.LibraryItem?
+    @State private var showActions = false
+    @State private var compactColumn = NavigationSplitViewColumn.detail
+    @State private var name = ""
+    @State private var note = ""
+    @State private var fileImporter = false
+    @State private var scanner = false
+    @State private var photo: PhotosPickerItem?
+    @Environment(\.horizontalSizeClass) private var horizontalSize
+
+    var body: some View {
+        NavigationSplitView(preferredCompactColumn: $compactColumn) {
+            VStack(alignment: .leading, spacing: 24) {
+                Label("Zenbeel", systemImage: "tray.2.fill").font(.largeTitle.bold()).padding(.top)
+                Text("A home for your files.").foregroundStyle(.secondary)
+                navigation
+                Spacer()
+                Label("Local workspace", systemImage: "lock.shield").font(.footnote).foregroundStyle(.secondary)
+            }.padding().navigationTitle("")
+        } detail: {
+            VStack(spacing: 0) {
+                if horizontalSize == .compact { HStack { navigation }.padding(.horizontal).padding(.top, 8) }
+                if let error = model.error {
+                    Text(error).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding().background(.red.opacity(0.06)).accessibilityIdentifier("error_message")
+                }
+                if model.section == "settings" { settings } else { library }
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle(model.section == "settings" ? "Workspace" : model.section == "trash" ? "Trash" : model.library?.parent?.name ?? "Your library")
+            .toolbar { if model.busy { ProgressView().accessibilityLabel("Working") } }
+        }
+        .task { model.refresh(); model.activity("library", screen: true) }
+        .sheet(item: $editor) { editor in editorView(editor) }
+        .sheet(item: $model.share) { ShareSheet(payload: $0) }
+        .sheet(isPresented: $scanner) {
+            DocumentScanner { result in
+                scanner = false
+                switch result {
+                case .success(let data): model.upload("Scan-\(Int(Date().timeIntervalSince1970)).pdf", data: data)
+                case .failure(let error):
+                    if error is CancellationError { model.activity("cancel") }
+                    else { model.error = error.localizedDescription }
+                }
+            }
+        }
+        .fileImporter(isPresented: $fileImporter, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls): if let url = urls.first { model.importFile(url) }
+            case .failure(let error): model.error = error.localizedDescription
+            }
+        }
+        .onChange(of: photo) { _, photo in
+            guard let photo else { return }
+            model.activity("import_photo")
+            Task {
+                do {
+                    if let data = try await photo.loadTransferable(type: Data.self) {
+                        let suffix = photo.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
+                        model.upload("Photo-\(Int(Date().timeIntervalSince1970)).\(suffix)", data: data)
+                    }
+                    self.photo = nil
+                } catch { model.error = error.localizedDescription }
+            }
+        }
+        .confirmationDialog(selected?.name ?? "File", isPresented: $showActions, titleVisibility: .visible) {
+            if let item = selected {
+                if model.section == "trash" {
+                    Button("Restore") { model.restore(item); selected = nil }.accessibilityIdentifier("restore_item")
+                } else {
+                    Button("Rename") { name = item.name; editor = .rename }.accessibilityIdentifier("rename_item")
+                    if !item.isFolder {
+                        Button("Move") { editor = .move }.accessibilityIdentifier("move_item")
+                        Button("Download / Share") { model.download(item); selected = nil }.accessibilityIdentifier("share_item")
+                    }
+                    Button("Move to Trash", role: .destructive) { model.trash(item); selected = nil }.accessibilityIdentifier("trash_item")
+                }
+                Button("Cancel", role: .cancel) { model.activity("cancel"); selected = nil }
+            }
+        }
+    }
+    @ViewBuilder private var navigation: some View {
+        nav("Library", icon: "folder", section: "library")
+        nav("Trash", icon: "trash", section: "trash")
+        nav("Workspace", icon: "gearshape", section: "settings")
+    }
+    private func nav(_ title: String, icon: String, section: String) -> some View {
+        Button { model.navigate(section); compactColumn = .detail } label: {
+            Label(title, systemImage: icon).font(.subheadline.weight(model.section == section ? .semibold : .regular))
+                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                .background(model.section == section ? Color.accentColor.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 12))
+        }.accessibilityIdentifier("\(section)_tab").disabled(model.busy)
+    }
+    private var library: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search filenames", text: $model.search).textInputAutocapitalization(.never)
+                    .autocorrectionDisabled().submitLabel(.search).accessibilityIdentifier("search_input")
+                    .onSubmit { model.activity("search"); model.refresh() }
+                if !model.search.isEmpty {
+                    Button { model.search = ""; model.activity("search") } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel("Clear search").accessibilityIdentifier("clear_search")
+                }
+                Button { model.activity("search"); model.refresh() } label: { Image(systemName: "arrow.right.circle") }.accessibilityLabel("Search").accessibilityIdentifier("search_button")
+                Button { model.activity("refresh"); model.refresh() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Refresh").accessibilityIdentifier("refresh")
+            }.padding().background(.background, in: RoundedRectangle(cornerRadius: 14)).padding()
+            if model.section == "library" {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        if model.folder != nil { Button("All files") { model.folder = nil; model.refresh() }.accessibilityIdentifier("all_files") }
+                        Button { name = ""; note = ""; editor = .note; model.activity("new_note") } label: { Label("New note", systemImage: "square.and.pencil") }.accessibilityIdentifier("new_note")
+                        if model.folder == nil { Button { name = ""; editor = .folder; model.activity("new_folder") } label: { Label("Folder", systemImage: "folder.badge.plus") }.accessibilityIdentifier("new_folder") }
+                        Button { fileImporter = true; model.activity("import_file") } label: { Label("Import file", systemImage: "square.and.arrow.up") }.accessibilityIdentifier("import_file")
+                        PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo") }.accessibilityIdentifier("import_photo")
+                        if VNDocumentCameraViewController.isSupported { Button { scanner = true; model.activity("scan") } label: { Label("Scan", systemImage: "doc.viewfinder") }.accessibilityIdentifier("scan_document") }
+                    }.buttonStyle(.bordered).padding(.horizontal)
+                }.padding(.bottom, 10).disabled(model.busy)
+            }
+            List {
+                if model.library?.items.isEmpty == true {
+                    ContentUnavailableView(model.section == "trash" ? "Trash is empty" : "Room for your files", systemImage: "tray", description: Text("Import a file or write a note to get started."))
+                }
+                ForEach(model.library?.items ?? []) { item in
+                    HStack {
+                        Button {
+                            if item.isFolder && model.section != "trash" { model.open(item) }
+                            else { selected = item; showActions = true; model.activity("open_item") }
+                        } label: {
+                            HStack(spacing: 14) {
+                                Image(systemName: item.isFolder ? "folder.fill" : "doc.text").font(.title2).foregroundStyle(Color.accentColor)
+                                    .frame(width: 36)
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(item.name).font(.body.weight(.medium)).foregroundStyle(.primary)
+                                    Text(item.isFolder ? "Folder" : ByteCountFormatter.string(fromByteCount: item.byteSize, countStyle: .file)).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }.padding(.vertical, 7).contentShape(Rectangle())
+                        }.accessibilityIdentifier("item_\(item.name)")
+                        if item.isFolder && model.section != "trash" {
+                            Button { selected = item; showActions = true; model.activity("open_item") } label: { Image(systemName: "ellipsis") }.accessibilityLabel("Actions for \(item.name)").accessibilityIdentifier("actions_\(item.name)")
+                        }
+                    }.disabled(model.busy)
+                }
+            }.listStyle(.insetGrouped)
+            Text("\(model.library?.totalFiles ?? 0) files · encrypted originals · up to 25 MiB per file")
+                .font(.caption).foregroundStyle(.secondary).padding(.bottom, 10)
+        }
+    }
+    private var settings: some View {
+        Form {
+            Section("Local workspace") {
+                TextField("http://127.0.0.1:7140", text: $model.address).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("workspace_url")
+                Button("Connect") { model.connect() }.accessibilityIdentifier("connect_workspace").disabled(model.busy)
+            }
+            Section {
+                Text("Run Zenbeel on this Mac for the iOS simulator. A physical device needs a secure tunnel to a local endpoint. Remote authentication will arrive with Keycloak.")
+                Text("Changes require a connection. If a request fails, refresh to check its result before retrying. Files are never silently queued.")
+                Text("Zenbeel · MIT OR Apache-2.0")
+            }.font(.callout).foregroundStyle(.secondary)
+        }
+    }
+    private func editorView(_ editor: Editor) -> some View {
+        NavigationStack {
+            Form {
+                if editor == .move {
+                    Button("All files") { if let selected { model.move(selected, folder: nil) }; self.editor = nil; selected = nil }.accessibilityIdentifier("move_root")
+                    ForEach(model.library?.folders ?? []) { folder in
+                        Button(folder.name) { if let selected { model.move(selected, folder: folder.id) }; self.editor = nil; selected = nil }.accessibilityIdentifier("destination_\(folder.name)")
+                    }
+                } else {
+                    TextField(editor == .folder ? "Folder name" : "File name", text: $name).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("name_input")
+                    if editor == .note { TextEditor(text: $note).frame(minHeight: 180).accessibilityLabel("Note text").accessibilityIdentifier("note_body") }
+                }
+            }
+            .navigationTitle(editor == .folder ? "New folder" : editor == .note ? "New note" : editor == .move ? "Move file" : "Rename")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { self.editor = nil; selected = nil; model.activity("cancel") } }
+                if editor != .move {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            if editor == .folder { model.createFolder(name) }
+                            if editor == .note { model.upload(name, data: Data(note.utf8)) }
+                            if editor == .rename, let selected { model.rename(selected, name: name) }
+                            self.editor = nil; selected = nil
+                        }.accessibilityIdentifier(editor == .note ? "save_note" : "save_name").disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+            }
+        }.presentationDetents([.large])
+    }
+}
