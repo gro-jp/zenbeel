@@ -4,7 +4,7 @@
 
 The `CI` workflow runs automatically for every pull request, for every merge to
 `main`, and on manual dispatch. There are no path filters that could leave a
-required check pending. It builds and tests the implemented Rust/HARM application, all four native release targets, and Docker/Kubernetes deployments. Native mobile lanes activate when those applications are implemented.
+required check pending. It builds and tests the implemented Rust/HARM application, all four native release targets, and Docker/Kubernetes deployments. Both native mobile applications run mandatory unit/integration/device suites, including Maestro and Appium.
 
 The required **Merge gate** runs even after failures and cancellations. It
 requires repository checks and every applicable test lane to succeed. A skipped
@@ -25,6 +25,8 @@ automatically deleted after merge. There is no direct-push release bot bypass.
 - Compose configuration and committed whitespace.
 - Rejection of Node application manifests and accidentally tracked local state.
 
+Android compile/lint warnings are errors. Dependency version freshness is handled through weekly Dependabot PRs instead of a remote latest-version lookup during lint; committed lockfiles and the runtime license gate remain required.
+
 The Rust quality lane runs the mandatory dependency license gate, formatting, warning-free Clippy and generated design-token checks. Unit/integration tests are written before implementation; acceptance tests exercise real browsers, services and encrypted files. No line-coverage percentage is claimed.
 
 ## Test lane contract
@@ -42,7 +44,7 @@ tests. There are no placeholder passing application tests in the pipeline.
 | HARM unit | Ubuntu | `cargo test --locked -p zenbeel-web-ui --lib` |
 | HARM integration | Ubuntu | `tests/integration/harm/run.sh` |
 | HARM e2e | Ubuntu | `tests/e2e/harm/run.sh` |
-| Android unit | Ubuntu / JDK 21 | `apps/android/gradlew --no-daemon testDebugUnitTest` |
+| Android unit | Ubuntu / JDK 17 | `apps/android/gradlew --no-daemon :core:test` |
 | Android integration | Ubuntu / emulator | `tests/integration/android/run.sh` |
 | Android e2e | Ubuntu / emulator | `tests/e2e/android/run.sh` |
 | iOS unit | macOS / Xcode | `tests/unit/ios/run.sh` |
@@ -75,8 +77,10 @@ browser-to-backend trace path in Chromium, Firefox, and WebKit.
 
 Android harnesses use Gradle unit/instrumentation tests and real emulator flows;
 iOS harnesses select a shared Xcode scheme and simulator for XCTest/XCUITest.
-Maestro and Appium suites must cover native scanning/import/share flows on both
-platforms, including privacy and offline/retry boundaries.
+Maestro and Appium exercise the native library and system picker/share surfaces on both
+platforms. Native tests verify image privacy and generated scan PDFs. Physical iOS
+camera capture requires supported hardware; simulator CI does not claim that coverage.
+See [mobile setup and scope](mobile.md).
 
 Use Python Playwright and the Python Appium client for repository test code.
 Appium's server and other automation tools may run in isolated runner tooling

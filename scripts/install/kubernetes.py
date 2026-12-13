@@ -16,7 +16,7 @@ from manage import command
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path.home() / '.local/share/zenbeel-k8s')
-    parser.add_argument('--image', default='zenbeel:v0.0.1')
+    parser.add_argument('--image', default='zenbeel:v' + (Path(__file__).resolve().parents[2] / 'VERSION').read_text().strip())
     parser.add_argument('--archive', type=Path, help='Release container tar.gz to load into the isolated kind cluster')
     parser.add_argument('--existing-cluster', action='store_true', help='Use the current kubectl context; image must be accessible to that cluster')
     parser.add_argument('--render-only', action='store_true')

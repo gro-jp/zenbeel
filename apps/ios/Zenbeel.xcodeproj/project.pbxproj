@@ -1,0 +1,566 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		712743AE2796D2F16EA6786D /* ImportExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB5878F5D86200055D31DDEB /* ImportExport.swift */; };
+		73D371ECBC82F51DE54C74C6 /* ZenbeelApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E18D1CD2E9462F059AC0FBD /* ZenbeelApp.swift */; };
+		95DFEB1F6E27B030322C9855 /* ImportExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 527DD5A08CA80D1D5E598180 /* ImportExportTests.swift */; };
+		96CA814158E69005EB1FF383 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E29EB4417EB99396091EBE2B /* LibraryView.swift */; };
+		9E42FAC6542E0F467C8BDC64 /* ZenbeelKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5E8A16C2AF9D2A54A711539B /* ZenbeelKit */; };
+		CE7B24F5FA6B4FCC8DD87C82 /* LibraryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E7F85CC346A49B625BDB0C1 /* LibraryUITests.swift */; };
+		FE3F5086F5E03A5E1845BBB6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1FB413DAF33BF39A7FD4195D /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D8EC4CE257582C74A83635D8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 32F90EA52C86CCF2F11787ED /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BFAE16933F1A632EB1E49627;
+			remoteInfo = Zenbeel;
+		};
+		E6A04B3BC30308521DE90A23 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 32F90EA52C86CCF2F11787ED /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BFAE16933F1A632EB1E49627;
+			remoteInfo = Zenbeel;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		054E15F95029DA791955F935 /* ZenbeelKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ZenbeelKit; path = ZenbeelKit; sourceTree = SOURCE_ROOT; };
+		1FB413DAF33BF39A7FD4195D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		4E18D1CD2E9462F059AC0FBD /* ZenbeelApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZenbeelApp.swift; sourceTree = "<group>"; };
+		51E0D7537EFE76E00A1863A9 /* ZenbeelTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ZenbeelTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		527DD5A08CA80D1D5E598180 /* ImportExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportExportTests.swift; sourceTree = "<group>"; };
+		7367BF04F9A438E705C6D973 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		89B0F9056CEF25C165218164 /* Zenbeel.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Zenbeel.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8E7F85CC346A49B625BDB0C1 /* LibraryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryUITests.swift; sourceTree = "<group>"; };
+		B5EF891714F8ED5BFCDD1EF8 /* ZenbeelUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ZenbeelUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E29EB4417EB99396091EBE2B /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		FB5878F5D86200055D31DDEB /* ImportExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportExport.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7B413B070063561A324E7F23 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9E42FAC6542E0F467C8BDC64 /* ZenbeelKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		5866DFF63B1C4F7BB8E404AA /* ZenbeelUITests */ = {
+			isa = PBXGroup;
+			children = (
+				8E7F85CC346A49B625BDB0C1 /* LibraryUITests.swift */,
+			);
+			path = ZenbeelUITests;
+			sourceTree = "<group>";
+		};
+		5AF3FA94A51B2D92805E5886 /* ZenbeelTests */ = {
+			isa = PBXGroup;
+			children = (
+				527DD5A08CA80D1D5E598180 /* ImportExportTests.swift */,
+			);
+			path = ZenbeelTests;
+			sourceTree = "<group>";
+		};
+		5F2B4C3B7D11891950C54EE9 = {
+			isa = PBXGroup;
+			children = (
+				C3A184808D1C43E4F81A1517 /* Packages */,
+				B4512527473AA988ECA8BD61 /* Zenbeel */,
+				5AF3FA94A51B2D92805E5886 /* ZenbeelTests */,
+				5866DFF63B1C4F7BB8E404AA /* ZenbeelUITests */,
+				C6C7CF678B084B9D15D06D47 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		B4512527473AA988ECA8BD61 /* Zenbeel */ = {
+			isa = PBXGroup;
+			children = (
+				1FB413DAF33BF39A7FD4195D /* Assets.xcassets */,
+				FB5878F5D86200055D31DDEB /* ImportExport.swift */,
+				7367BF04F9A438E705C6D973 /* Info.plist */,
+				E29EB4417EB99396091EBE2B /* LibraryView.swift */,
+				4E18D1CD2E9462F059AC0FBD /* ZenbeelApp.swift */,
+			);
+			path = Zenbeel;
+			sourceTree = "<group>";
+		};
+		C3A184808D1C43E4F81A1517 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				054E15F95029DA791955F935 /* ZenbeelKit */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		C6C7CF678B084B9D15D06D47 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				89B0F9056CEF25C165218164 /* Zenbeel.app */,
+				51E0D7537EFE76E00A1863A9 /* ZenbeelTests.xctest */,
+				B5EF891714F8ED5BFCDD1EF8 /* ZenbeelUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5A206EC38925E8A9769C86A2 /* ZenbeelUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 575A2550EBE9BCCCCB4660B9 /* Build configuration list for PBXNativeTarget "ZenbeelUITests" */;
+			buildPhases = (
+				C5F52F1F921ED045BAD9A06C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				84126665A6BA660E8D419650 /* PBXTargetDependency */,
+			);
+			name = ZenbeelUITests;
+			packageProductDependencies = (
+			);
+			productName = ZenbeelUITests;
+			productReference = B5EF891714F8ED5BFCDD1EF8 /* ZenbeelUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		BFAE16933F1A632EB1E49627 /* Zenbeel */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3A824DB5521654C7EB17DA34 /* Build configuration list for PBXNativeTarget "Zenbeel" */;
+			buildPhases = (
+				8EFE2A57D1EBD22FD9D39E9B /* Sources */,
+				7F15E86788C93AFF01EB4241 /* Resources */,
+				7B413B070063561A324E7F23 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Zenbeel;
+			packageProductDependencies = (
+				5E8A16C2AF9D2A54A711539B /* ZenbeelKit */,
+			);
+			productName = Zenbeel;
+			productReference = 89B0F9056CEF25C165218164 /* Zenbeel.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E53F4C7A11554505BA0B4690 /* ZenbeelTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B50781DF5DCA30C8364CF35C /* Build configuration list for PBXNativeTarget "ZenbeelTests" */;
+			buildPhases = (
+				F12B7F88A16800CC85640D3E /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8D321DA756D0076C6E2E0C52 /* PBXTargetDependency */,
+			);
+			name = ZenbeelTests;
+			packageProductDependencies = (
+			);
+			productName = ZenbeelTests;
+			productReference = 51E0D7537EFE76E00A1863A9 /* ZenbeelTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		32F90EA52C86CCF2F11787ED /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					5A206EC38925E8A9769C86A2 = {
+						DevelopmentTeam = "";
+						TestTargetID = BFAE16933F1A632EB1E49627;
+					};
+					BFAE16933F1A632EB1E49627 = {
+						DevelopmentTeam = "";
+					};
+					E53F4C7A11554505BA0B4690 = {
+						DevelopmentTeam = "";
+					};
+				};
+			};
+			buildConfigurationList = 6100D8E0087C656DA51E8EE2 /* Build configuration list for PBXProject "Zenbeel" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 5F2B4C3B7D11891950C54EE9;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				19DE3DFECD5B1341FE5D4679 /* XCLocalSwiftPackageReference "ZenbeelKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C6C7CF678B084B9D15D06D47 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				BFAE16933F1A632EB1E49627 /* Zenbeel */,
+				5A206EC38925E8A9769C86A2 /* ZenbeelUITests */,
+				E53F4C7A11554505BA0B4690 /* ZenbeelTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7F15E86788C93AFF01EB4241 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FE3F5086F5E03A5E1845BBB6 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		8EFE2A57D1EBD22FD9D39E9B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				712743AE2796D2F16EA6786D /* ImportExport.swift in Sources */,
+				96CA814158E69005EB1FF383 /* LibraryView.swift in Sources */,
+				73D371ECBC82F51DE54C74C6 /* ZenbeelApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C5F52F1F921ED045BAD9A06C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CE7B24F5FA6B4FCC8DD87C82 /* LibraryUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F12B7F88A16800CC85640D3E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				95DFEB1F6E27B030322C9855 /* ImportExportTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		84126665A6BA660E8D419650 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BFAE16933F1A632EB1E49627 /* Zenbeel */;
+			targetProxy = E6A04B3BC30308521DE90A23 /* PBXContainerItemProxy */;
+		};
+		8D321DA756D0076C6E2E0C52 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BFAE16933F1A632EB1E49627 /* Zenbeel */;
+			targetProxy = D8EC4CE257582C74A83635D8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		10B3B8AAABED4B811F3637D7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.zenbeel.app.ZenbeelUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Zenbeel;
+			};
+			name = Release;
+		};
+		1E497AD26C0F5BE77EAC8A86 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Zenbeel/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.zenbeel.app;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		1FCEB237622A47D93C49CD56 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.0.2;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		84DCF7E4E2F9236AFC4FD6F1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.0.2;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA7F853E8E46D859B2BF2840 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.zenbeel.app.ZenbeelUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Zenbeel;
+			};
+			name = Debug;
+		};
+		B088F15820D6E1818CADEDFB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.zenbeel.app.ZenbeelTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Zenbeel.app/Zenbeel";
+			};
+			name = Release;
+		};
+		CA2DB3108AD0BAD6D4DC814A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Zenbeel/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.zenbeel.app;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		E782F773CCF315D7205F36D5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.zenbeel.app.ZenbeelTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Zenbeel.app/Zenbeel";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3A824DB5521654C7EB17DA34 /* Build configuration list for PBXNativeTarget "Zenbeel" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1E497AD26C0F5BE77EAC8A86 /* Debug */,
+				CA2DB3108AD0BAD6D4DC814A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		575A2550EBE9BCCCCB4660B9 /* Build configuration list for PBXNativeTarget "ZenbeelUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA7F853E8E46D859B2BF2840 /* Debug */,
+				10B3B8AAABED4B811F3637D7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6100D8E0087C656DA51E8EE2 /* Build configuration list for PBXProject "Zenbeel" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				84DCF7E4E2F9236AFC4FD6F1 /* Debug */,
+				1FCEB237622A47D93C49CD56 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B50781DF5DCA30C8364CF35C /* Build configuration list for PBXNativeTarget "ZenbeelTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E782F773CCF315D7205F36D5 /* Debug */,
+				B088F15820D6E1818CADEDFB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		19DE3DFECD5B1341FE5D4679 /* XCLocalSwiftPackageReference "ZenbeelKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ZenbeelKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		5E8A16C2AF9D2A54A711539B /* ZenbeelKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ZenbeelKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 32F90EA52C86CCF2F11787ED /* Project object */;
+}

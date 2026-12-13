@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tarfile
+import zipfile
 from release_artifacts import validate_names, write_checksums, verify_checksums
 from release_version import next_version
 
@@ -27,6 +28,9 @@ for archive in root.glob('zenbeel-v*.tar.gz'):
     with tarfile.open(archive) as bundle:
         commits = [m for m in bundle.getmembers() if m.name.endswith('/SOURCE_COMMIT')]
         if len(commits) != 1 or bundle.extractfile(commits[0]).read().decode().strip() != sha: raise SystemExit(f'Provenance mismatch: {archive.name}')
+for apk in root.glob('*.apk'):
+    with zipfile.ZipFile(apk) as bundle:
+        if bundle.read('assets/SOURCE_COMMIT').decode().strip() != sha: raise SystemExit(f'Provenance mismatch: {apk.name}')
 shutil.copy2('install.sh', root / 'install.sh')
 names = {p.name for p in root.iterdir()}
 validate_names(names, version)

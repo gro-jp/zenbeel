@@ -1,0 +1,882 @@
+[
+  {
+    "coordinate": "androidx.activity:activity-compose:1.10.1",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.activity--activity-compose--1.10.1/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.activity:activity-ktx:1.10.1",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.activity--activity-ktx--1.10.1/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.activity:activity:1.10.1",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.activity--activity--1.10.1/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.activity:activity:1.10.1",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.activity--activity--1.10.1/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.annotation:annotation-experimental:1.4.1",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.annotation--annotation-experimental--1.4.1/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.annotation:annotation-jvm:1.9.1",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.annotation--annotation-jvm--1.9.1/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.appcompat:appcompat-resources:1.1.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.appcompat--appcompat-resources--1.1.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.appcompat:appcompat:1.1.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.appcompat--appcompat--1.1.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.arch.core:core-common:2.2.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.arch.core--core-common--2.2.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.arch.core:core-runtime:2.2.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.arch.core--core-runtime--2.2.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.autofill:autofill:1.0.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.autofill--autofill--1.0.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.camera:camera-camera2:1.4.2",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.camera--camera-camera2--1.4.2/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.camera:camera-core:1.4.2",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.camera--camera-core--1.4.2/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.camera:camera-lifecycle:1.4.2",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.camera--camera-lifecycle--1.4.2/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.camera:camera-video:1.4.2",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.camera--camera-video--1.4.2/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.camera:camera-view:1.4.2",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.camera--camera-view--1.4.2/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.collection:collection-jvm:1.5.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.collection--collection-jvm--1.5.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.collection:collection-ktx:1.5.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.collection--collection-ktx--1.5.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.animation:animation-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.animation--animation-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.animation:animation-core-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.animation--animation-core-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.foundation:foundation-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.foundation--foundation-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.foundation:foundation-layout-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.foundation--foundation-layout-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.material3:material3-android:1.3.2",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.material3--material3-android--1.3.2/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.material:material-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.material--material-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.material:material-icons-core-android:1.7.8",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.material--material-icons-core-android--1.7.8/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.material:material-ripple-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.material--material-ripple-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.runtime:runtime-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.runtime--runtime-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.runtime:runtime-saveable-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.runtime--runtime-saveable-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.ui:ui-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.ui--ui-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.ui:ui-geometry-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.ui--ui-geometry-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.ui:ui-graphics-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.ui--ui-graphics-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.ui:ui-test-manifest:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.ui--ui-test-manifest--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.ui:ui-text-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.ui--ui-text-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.ui:ui-tooling-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.ui--ui-tooling-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.ui:ui-tooling-data-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.ui--ui-tooling-data-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.ui:ui-tooling-preview-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.ui--ui-tooling-preview-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.ui:ui-unit-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.ui--ui-unit-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.compose.ui:ui-util-android:1.8.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.compose.ui--ui-util-android--1.8.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.concurrent:concurrent-futures-ktx:1.1.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.concurrent--concurrent-futures-ktx--1.1.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.concurrent:concurrent-futures:1.1.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.concurrent--concurrent-futures--1.1.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.core:core-ktx:1.16.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.core--core-ktx--1.16.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.core:core-viewtree:1.0.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.core--core-viewtree--1.0.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.core:core:1.16.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.core--core--1.16.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.core:core:1.16.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.core--core--1.16.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.cursoradapter:cursoradapter:1.0.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.cursoradapter--cursoradapter--1.0.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.customview:customview-poolingcontainer:1.0.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.customview--customview-poolingcontainer--1.0.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.customview:customview:1.0.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.customview--customview--1.0.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.drawerlayout:drawerlayout:1.0.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.drawerlayout--drawerlayout--1.0.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.emoji2:emoji2:1.4.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.emoji2--emoji2--1.4.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.exifinterface:exifinterface:1.4.1",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.exifinterface--exifinterface--1.4.1/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.fragment:fragment:1.1.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.fragment--fragment--1.1.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.graphics:graphics-path:1.0.1",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.graphics--graphics-path--1.0.1/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.interpolator:interpolator:1.0.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.interpolator--interpolator--1.0.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-common-java8:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-common-java8--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-common-jvm:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-common-jvm--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-livedata-core-ktx:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-livedata-core-ktx--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-livedata-core:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-livedata-core--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-livedata:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-livedata--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-livedata:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-livedata--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-process:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-process--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-runtime-android:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-runtime-android--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-runtime-compose-android:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-runtime-compose-android--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-runtime-ktx-android:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-runtime-ktx-android--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-viewmodel-android:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-viewmodel-android--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-viewmodel-compose-android:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-viewmodel-compose-android--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-viewmodel-ktx--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-viewmodel-savedstate-android--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.lifecycle:lifecycle-viewmodel:2.9.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.lifecycle--lifecycle-viewmodel--2.9.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.loader:loader:1.0.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.loader--loader--1.0.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.profileinstaller:profileinstaller:1.4.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.profileinstaller--profileinstaller--1.4.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.savedstate:savedstate-android:1.3.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.savedstate--savedstate-android--1.3.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.savedstate:savedstate-ktx:1.3.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.savedstate--savedstate-ktx--1.3.0/0-LICENSE.txt",
+        "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.startup:startup-runtime:1.1.1",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.startup--startup-runtime--1.1.1/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.tracing:tracing-ktx:1.2.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.tracing--tracing-ktx--1.2.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.tracing:tracing:1.2.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.tracing--tracing--1.2.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.vectordrawable:vectordrawable-animated:1.1.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.vectordrawable--vectordrawable-animated--1.1.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.vectordrawable:vectordrawable:1.1.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.vectordrawable--vectordrawable--1.1.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.versionedparcelable:versionedparcelable:1.1.1",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.versionedparcelable--versionedparcelable--1.1.1/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "androidx.viewpager:viewpager:1.0.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "androidx.viewpager--viewpager--1.0.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "com.google.auto.value:auto-value-annotations:1.6.3",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "com.google.auto.value--auto-value-annotations--1.6.3/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "com.google.guava:listenablefuture:1.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "com.google.guava--listenablefuture--1.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "org.jetbrains.kotlin:kotlin-stdlib:2.1.20",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "org.jetbrains.kotlin--kotlin-stdlib--2.1.20/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "org.jetbrains.kotlinx--kotlinx-coroutines-android--1.10.2/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "org.jetbrains.kotlinx--kotlinx-coroutines-core-jvm--1.10.2/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.8.1",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "org.jetbrains.kotlinx--kotlinx-serialization-core-jvm--1.8.1/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.8.1",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "org.jetbrains.kotlinx--kotlinx-serialization-json-jvm--1.8.1/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "org.jetbrains:annotations:23.0.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "org.jetbrains--annotations--23.0.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "org.jspecify:jspecify:1.0.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "org.jspecify--jspecify--1.0.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  }
+]

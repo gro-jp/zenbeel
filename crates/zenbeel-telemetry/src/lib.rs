@@ -131,3 +131,20 @@ pub fn record_request(route: &str, status: u16, seconds: f64) {
         .build()
         .record(seconds, &attributes);
 }
+
+pub fn record_client_event(platform: &str, event: &str, seconds: f64) {
+    let meter = global::meter("zenbeel.rum");
+    let attributes = [
+        KeyValue::new("client.platform", platform.to_owned()),
+        KeyValue::new("client.event", event.to_owned()),
+    ];
+    meter
+        .u64_counter("client.events")
+        .build()
+        .add(1, &attributes);
+    meter
+        .f64_histogram("client.event.duration")
+        .with_unit("s")
+        .build()
+        .record(seconds, &attributes);
+}

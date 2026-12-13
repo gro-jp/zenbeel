@@ -3069,7 +3069,7 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "xtask"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "serde_json",
@@ -3100,7 +3100,7 @@ dependencies = [
 
 [[package]]
 name = "zenbeel-core"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "chrono",
  "serde",
@@ -3110,7 +3110,7 @@ dependencies = [
 
 [[package]]
 name = "zenbeel-db"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "chrono",
  "sqlx",
@@ -3123,7 +3123,7 @@ dependencies = [
 
 [[package]]
 name = "zenbeel-server"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "axum",
@@ -3148,7 +3148,7 @@ dependencies = [
 
 [[package]]
 name = "zenbeel-storage"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "blake3",
@@ -3162,7 +3162,7 @@ dependencies = [
 
 [[package]]
 name = "zenbeel-telemetry"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "http",
@@ -3177,7 +3177,7 @@ dependencies = [
 
 [[package]]
 name = "zenbeel-web-ui"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "blake3",
  "maud",

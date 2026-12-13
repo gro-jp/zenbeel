@@ -6,6 +6,22 @@ version compatibility.
 
 ## Unreleased
 
+## v0.0.2 — 2026-12-13
+
+### Added
+
+- Native Swift 6 / SwiftUI and Kotlin / Jetpack Compose library clients: folders, notes, file/photo import, filename search, rename/move, download/share, trash and restore.
+- VisionKit multi-page PDF capture on supported Apple devices and CameraX one-page PDF capture on Android.
+- Metadata-free image export, byte-preserving document export, bounded uploads, local endpoint validation, bounded CSRF refresh and explicit connection errors.
+- Native request/action/screen telemetry with W3C parent tracing, session propagation, logs and metrics.
+- Required native unit/integration/instrumentation, Maestro and Appium CI on both platforms; isolated devices, databases and OTLP acceptance fixtures.
+- Android development APK and Apple Silicon iOS simulator release bundle, runtime license inventory and preserved notices.
+
+### Scope
+
+- Local connected workspace only; Keycloak, offline/background sync, provider mounts, share extensions, OCR and advanced scanner editing remain deferred.
+- Development distribution only. No Play Store/TestFlight credentials or production signing are configured. Simulator CI cannot test a physical VisionKit camera.
+
 ## v0.0.1 — 2026-12-13
 
 ### Added

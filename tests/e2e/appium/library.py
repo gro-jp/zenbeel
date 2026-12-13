@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""The same native library lifecycle on XCUITest and UiAutomator2."""
+import os
+import base64
+import json
+import struct
+import subprocess
+import urllib.parse
+import urllib.request
+import zlib
+from pathlib import Path
+import time
+import unittest
+import uuid
+from appium import webdriver
+from appium.options.android import UiAutomator2Options
+from appium.options.ios import XCUITestOptions
+from appium.webdriver.common.appiumby import AppiumBy
+from selenium.webdriver.support.ui import WebDriverWait
+
+PLATFORM = os.environ['ZENBEEL_MOBILE_PLATFORM']
+
+class NativeLibraryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if PLATFORM == 'ios':
+            options = XCUITestOptions().load_capabilities({
+                'platformName': 'iOS', 'appium:automationName': 'XCUITest',
+                'appium:udid': os.environ['ZENBEEL_DEVICE'], 'appium:bundleId': 'org.zenbeel.app',
+                'appium:processArguments': {'args': ['--workspace', os.environ['ZENBEEL_MOBILE_URL']]},
+                'appium:useNewWDA': True, 'appium:showXcodeLog': True,
+                'appium:wdaLaunchTimeout': 180000, 'appium:newCommandTimeout': 180,
+            })
+        else:
+            options = UiAutomator2Options().load_capabilities({
+                'platformName': 'Android', 'appium:automationName': 'UiAutomator2',
+                'appium:udid': os.environ['ZENBEEL_DEVICE'], 'appium:appPackage': 'org.zenbeel.app',
+                'appium:appActivity': '.MainActivity', 'appium:autoGrantPermissions': True,
+                'appium:disableIdLocatorAutocompletion': True, 'appium:newCommandTimeout': 180,
+                'appium:hideKeyboard': True, 'appium:uiautomator2ServerLaunchTimeout': 180000,
+            })
+        cls.driver = webdriver.Remote('http://127.0.0.1:' + os.environ.get('ZENBEEL_APPIUM_PORT', '4723'), options=options)
+        cls.wait = WebDriverWait(cls.driver, 35)
+
+    @classmethod
+    def tearDownClass(cls): cls.driver.quit()
+
+    def element(self, identifier):
+        strategy = AppiumBy.ACCESSIBILITY_ID if PLATFORM == 'ios' else AppiumBy.ID
+        return self.wait.until(lambda driver: driver.find_element(strategy, identifier))
+
+    def tap(self, identifier):
+        element = self.element(identifier)
+        self.wait.until(lambda _: element.is_enabled())
+        element.click()
+
+    def fill(self, identifier, value):
+        element = self.element(identifier); element.click(); element.clear(); element.send_keys(value)
+
+    def search(self, name):
+        self.wait.until(lambda _: self.element('refresh').is_enabled())
+        self.fill('search_input', name); self.tap('search_button')
+
+    def test_library_file_lifecycle_and_system_share(self):
+        name = 'Appium-' + uuid.uuid4().hex[:10] + '.txt'
+        renamed = 'Renamed-' + name
+        self.tap('library_tab')
+        self.tap('new_note'); self.fill('name_input', name); self.fill('note_body', 'Created through native Appium.')
+        self.tap('save_note'); self.search(name); self.tap('item_' + name); self.tap('rename_item')
+        self.fill('name_input', renamed); self.tap('save_name'); self.search(renamed)
+        self.tap('item_' + renamed); self.tap('share_item')
+        if PLATFORM == 'ios':
+            self.wait.until(lambda d: d.find_elements(AppiumBy.CLASS_NAME, 'XCUIElementTypeCollectionView'))
+            # Dismiss the system activity controller without sending to any recipient.
+            close = self.driver.find_elements(AppiumBy.ACCESSIBILITY_ID, 'Close')
+            if close: close[0].click()
+            else: self.driver.execute_script('mobile: swipe', {'direction': 'down'})
+        else:
+            self.wait.until(lambda d: d.current_package != 'org.zenbeel.app' or d.find_elements(AppiumBy.ID, 'android:id/resolver_list'))
+            self.driver.back()
+        self.tap('item_' + renamed); self.tap('trash_item'); self.tap('trash_tab')
+        self.search(renamed)
+        self.tap('item_' + renamed); self.tap('restore_item'); self.tap('library_tab')
+        self.search(renamed)
+        self.assertTrue(self.element('item_' + renamed).is_displayed())
+        directory = Path('artifacts/mobile'); directory.mkdir(parents=True, exist_ok=True)
+        self.driver.save_screenshot(str(directory / f'appium-{PLATFORM}.png'))
+
+    def test_native_import_preserves_original_bytes(self):
+        self.tap('library_tab')
+        marker = uuid.uuid4().hex[:10]
+        if PLATFORM == 'android':
+            name = 'AppiumImport-' + marker + '.txt'
+            original = ('Native document import ' + marker + '\n日本語\n').encode()
+            self.driver.push_file('/sdcard/Download/' + name, base64.b64encode(original).decode())
+            self.tap('import_file')
+            self.wait.until(lambda d: d.find_element(AppiumBy.ACCESSIBILITY_ID, 'Show roots')).click()
+            self.wait.until(lambda d: d.find_element(AppiumBy.ANDROID_PREDICATE, 'text == "Downloads"')).click()
+            self.wait.until(lambda d: d.find_element(AppiumBy.ANDROID_PREDICATE, 'text == "' + name + '"')).click()
+            query = name
+        else:
+            def chunk(kind, value):
+                return struct.pack('>I', len(value)) + kind + value + struct.pack('>I', zlib.crc32(kind + value) & 0xffffffff)
+            original = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 32, 32, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress((b'\0' + b'\x18\x70\xc8' * 32) * 32)) + chunk(b'IEND', b'')
+            fixture = Path('artifacts/mobile/import-' + marker + '.png'); fixture.parent.mkdir(parents=True, exist_ok=True); fixture.write_bytes(original)
+            subprocess.run(['xcrun', 'simctl', 'addmedia', os.environ['ZENBEEL_DEVICE'], str(fixture)], check=True)
+            self.tap('import_photo')
+            self.wait.until(lambda d: d.find_elements(AppiumBy.IOS_PREDICATE, 'type == "XCUIElementTypeCell" AND label CONTAINS "Photo"'))[0].click()
+            query = 'Photo-'
+        def imported(_):
+            with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/api/v1/items?q=' + urllib.parse.quote(query), timeout=5) as response:
+                items = json.load(response)['items']
+            return items[0] if items else False
+        item = self.wait.until(imported)
+        with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/files/' + item['id'] + '/download', timeout=5) as response:
+            downloaded = response.read()
+        self.assertEqual(downloaded, original)
+        self.search(item['name'])
+        self.assertTrue(self.element('item_' + item['name']).is_displayed())
+
+    def test_scanner_capability(self):
+        self.tap('library_tab')
+        if PLATFORM == 'ios':
+            self.assertFalse(self.driver.find_elements(AppiumBy.ACCESSIBILITY_ID, 'scan_document'), 'VisionKit camera capture is unavailable on this simulator')
+            return
+        self.driver.execute_script('mobile: scroll', {'strategy': 'id', 'selector': 'scan_document', 'direction': 'right', 'maxSwipes': 5})
+        self.tap('scan_document'); self.tap('capture_scan')
+        def scanned(_):
+            with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/api/v1/items?q=Scan-', timeout=5) as response:
+                items = json.load(response)['items']
+            return items[0] if items else False
+        item = self.wait.until(scanned)
+        with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/files/' + item['id'] + '/download', timeout=5) as response:
+            self.assertTrue(response.read().startswith(b'%PDF-'))
+        self.search(item['name']); self.assertTrue(self.element('item_' + item['name']).is_displayed())
+
+    def test_offline_error_is_visible_and_connection_can_recover(self):
+        self.tap('settings_tab'); self.fill('workspace_url', 'http://127.0.0.1:1'); self.tap('connect_workspace')
+        self.assertTrue(self.element('error_message').is_displayed())
+        address = os.environ['ZENBEEL_MOBILE_URL'] if PLATFORM == 'ios' else 'http://127.0.0.1:7140'
+        self.fill('workspace_url', address); self.tap('connect_workspace'); self.tap('library_tab')
+        self.assertTrue(self.element('new_note').is_displayed())
+
+    def tearDown(self):
+        if any(test is self and error for test, error in self._outcome.result.failures + self._outcome.result.errors):
+            directory = Path('artifacts/mobile'); directory.mkdir(parents=True, exist_ok=True)
+            try:
+                self.driver.save_screenshot(str(directory / f'appium-{PLATFORM}-failure.png'))
+                (directory / f'appium-{PLATFORM}-failure.xml').write_text(self.driver.page_source)
+            except Exception as error:
+                (directory / f'appium-{PLATFORM}-diagnostic-error.txt').write_text(str(error))
+
+if __name__ == '__main__': unittest.main(verbosity=2)

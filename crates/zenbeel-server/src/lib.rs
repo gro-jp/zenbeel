@@ -549,6 +549,8 @@ struct Rum {
     end: String,
     route: String,
     parent_id: Option<String>,
+    platform: Option<String>,
+    action: Option<String>,
 }
 async fn rum(
     State(state): State<Shared>,
@@ -564,6 +566,32 @@ async fn rum(
         "browser.htmx.swap",
         "browser.navigation",
         "browser.error",
+        "mobile.request",
+        "mobile.action",
+        "mobile.screen",
+    ];
+    let platform = event.platform.as_deref().unwrap_or("web");
+    let mobile = matches!(platform, "ios" | "android");
+    let actions = [
+        "library",
+        "trash",
+        "settings",
+        "search",
+        "refresh",
+        "new_folder",
+        "new_note",
+        "import_file",
+        "import_photo",
+        "scan",
+        "cancel",
+        "open_item",
+        "rename",
+        "move",
+        "restore",
+        "share",
+        "connect",
+        "background",
+        "foreground",
     ];
     let routes = [
         "/",
@@ -590,6 +618,12 @@ async fn rum(
         .map_err(|_| AppError::internal())?
         .as_nanos() as u64;
     if !allowed.contains(&event.name.as_str())
+        || !matches!(platform, "web" | "ios" | "android")
+        || event.name.starts_with("mobile.") != mobile
+        || event
+            .action
+            .as_ref()
+            .is_some_and(|action| !actions.contains(&action.as_str()))
         || !routes.contains(&event.route.as_str())
         || !hex_id(&event.trace_id, 32)
         || !hex_id(&event.span_id, 16)
@@ -607,7 +641,14 @@ async fn rum(
     if let Some(parent) = event.parent_id {
         span["parentSpanId"] = json!(parent);
     }
-    let payload = json!({"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"zenbeel-web"}}]},"scopeSpans":[{"scope":{"name":"zenbeel.rum"},"spans":[span]}]}]});
+    if let Some(action) = &event.action {
+        span["attributes"]
+            .as_array_mut()
+            .expect("attributes is an array")
+            .push(json!({"key":"ui.action", "value":{"stringValue":action}}));
+    }
+    let service = format!("zenbeel-{platform}");
+    let payload = json!({"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":service}}, {"key":"client.platform","value":{"stringValue":platform}}]},"scopeSpans":[{"scope":{"name":"zenbeel.rum"},"spans":[span]}]}]});
     let response = state
         .client
         .post(format!("{}/v1/traces", state.otlp_endpoint))
@@ -627,5 +668,11 @@ async fn rum(
             "Telemetry collector rejected the event".into(),
         ));
     }
+    zenbeel_telemetry::record_client_event(
+        platform,
+        &event.name,
+        (end - start) as f64 / 1_000_000_000.0,
+    );
+    tracing::info!(client.platform = platform, client.event = %event.name, rum.sessionId = %event.session, "client event collected");
     Ok(StatusCode::ACCEPTED)
 }

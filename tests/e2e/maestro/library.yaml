@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+appId: org.zenbeel.app
+---
+- launchApp
+- tapOn:
+    id: settings_tab
+    enabled: true
+- tapOn:
+    id: workspace_url
+    enabled: true
+- eraseText
+- inputText: ${WORKSPACE_URL}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- tapOn:
+    id: connect_workspace
+    enabled: true
+- tapOn:
+    id: library_tab
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: new_note
+    timeout: 30000
+- tapOn:
+    id: new_note
+    enabled: true
+- tapOn:
+    id: name_input
+    enabled: true
+- inputText: ${NOTE_NAME}
+- tapOn:
+    id: note_body
+    enabled: true
+- inputText: Written through the native Maestro flow.
+- tapOn:
+    id: save_note
+    enabled: true
+- tapOn:
+    id: search_input
+    enabled: true
+- eraseText
+- inputText: ${NOTE_NAME}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- tapOn:
+    id: search_button
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: item_${NOTE_NAME}
+    timeout: 30000
+- tapOn:
+    id: item_${NOTE_NAME}
+    enabled: true
+- tapOn:
+    id: trash_item
+    enabled: true
+- tapOn:
+    id: trash_tab
+    enabled: true
+- tapOn:
+    id: search_input
+    enabled: true
+- eraseText
+- inputText: ${NOTE_NAME}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- tapOn:
+    id: search_button
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: item_${NOTE_NAME}
+    timeout: 30000
+- tapOn:
+    id: item_${NOTE_NAME}
+    enabled: true
+- tapOn:
+    id: restore_item
+    enabled: true
+- tapOn:
+    id: library_tab
+    enabled: true
+- tapOn:
+    id: search_input
+    enabled: true
+- eraseText
+- inputText: ${NOTE_NAME}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- tapOn:
+    id: search_button
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: item_${NOTE_NAME}
+    timeout: 30000
+- tapOn:
+    id: import_file
+    enabled: true
+- assertVisible: '.*(Browse|Recent|Documents|Files|Downloads).*'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Cancel
+- takeScreenshot: artifacts/mobile/maestro-library
