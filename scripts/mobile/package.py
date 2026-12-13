@@ -24,6 +24,9 @@ if args.platform == 'android':
 else:
     source = root / 'artifacts/ios/Build/Products/Debug-iphonesimulator/Zenbeel.app'
     if not (source / 'Zenbeel').is_file(): raise SystemExit('Built simulator app is missing')
+    for binary in [source / 'Zenbeel', *source.glob('*.dylib')]:
+        architectures = set(subprocess.check_output(['xcrun', 'lipo', '-archs', str(binary)], text=True).split())
+        if architectures != {'arm64', 'x86_64'}: raise SystemExit('Simulator preview must support both Intel and Apple Silicon: ' + binary.name)
     with tempfile.TemporaryDirectory() as work:
         bundle = Path(work) / f'zenbeel-{version}-ios-simulator'; bundle.mkdir()
         shutil.copytree(source, bundle / 'Zenbeel.app', symlinks=True)

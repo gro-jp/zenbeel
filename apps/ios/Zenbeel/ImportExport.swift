@@ -31,21 +31,22 @@ struct SharePayload: Identifiable {
             self.name = name; self.data = data
         }
     }
+    func itemProvider() -> NSItemProvider {
+        let provider = NSItemProvider()
+        provider.suggestedName = name
+        let data = self.data
+        let type = UTType(filenameExtension: (name as NSString).pathExtension) ?? .data
+        provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .all) { completion in
+            completion(data, nil); return nil
+        }
+        return provider
+    }
 }
 
 struct ShareSheet: UIViewControllerRepresentable {
     let payload: SharePayload
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        let provider = NSItemProvider()
-        provider.suggestedName = payload.name
-        let data = payload.data
-        let type = UTType(filenameExtension: (payload.name as NSString).pathExtension) ?? .data
-        provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .all) { completion in
-            completion(data, nil); return nil
-        }
-        let controller = UIActivityViewController(activityItems: [], applicationActivities: nil)
-        controller.activityItemsConfiguration = UIActivityItemsConfiguration(itemProviders: [provider])
-        return controller
+        UIActivityViewController(activityItemsConfiguration: UIActivityItemsConfiguration(itemProviders: [payload.itemProvider()]))
     }
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) { }
 }

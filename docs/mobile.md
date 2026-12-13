@@ -23,14 +23,14 @@ Select a device explicitly with `adb -s SERIAL` when more than one is attached. 
 
 ## Run iOS
 
-The release contains `zenbeel-v0.0.2-ios-simulator.tar.gz`, built for the Apple Silicon simulator. Extract it and use a booted simulator in Xcode:
+The release contains `zenbeel-v0.0.2-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
 
 ```sh
 xcrun simctl install booted zenbeel-v0.0.2-ios-simulator/Zenbeel.app
 xcrun simctl launch booted org.zenbeel.app --workspace http://127.0.0.1:7140
 ```
 
-For an Intel Mac, build the app locally using the commands below. The simulator reaches the server on the same Mac through loopback. This archive cannot be installed on a physical iPhone/iPad. A device build requires your own Apple signing team in Xcode and a secure local tunnel; no Apple account or signing identity is configured by repository automation. App Store/TestFlight distribution is not part of this preview.
+The simulator reaches the server on the same Mac through loopback. This archive cannot be installed on a physical iPhone/iPad. A device build requires your own Apple signing team in Xcode and a secure local tunnel; no Apple account or signing identity is configured by repository automation. App Store/TestFlight distribution is not part of this preview.
 
 Authentication is deferred to external Keycloak. The clients accept only loopback HTTP endpoints and do not follow redirects, so an unauthenticated workspace is not accidentally sent to an arbitrary remote server. All users who can reach that workspace have access to its files.
 
@@ -53,7 +53,8 @@ For iOS use Xcode 26.1 and its simulator SDK. The generated Xcode project and sh
 swift test --package-path apps/ios/ZenbeelKit --filter 'ClientTests|PNGPrivacyTests'
 xcodebuild -project apps/ios/Zenbeel.xcodeproj -scheme Zenbeel \
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath artifacts/ios CODE_SIGN_IDENTITY=- build-for-testing
+  -derivedDataPath artifacts/ios CODE_SIGN_IDENTITY=- \
+  ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build-for-testing
 ```
 
 ## Automated device acceptance

@@ -121,5 +121,9 @@ appId: org.zenbeel.app
     when:
       platform: iOS
     commands:
-      - tapOn: Cancel
+      - tapOn: '^(Cancel|Close)$'
+- extendedWaitUntil:
+    visible:
+      id: new_note
+    timeout: 30000
 - takeScreenshot: artifacts/mobile/maestro-library

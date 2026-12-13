@@ -15,7 +15,7 @@ version compatibility.
 - Metadata-free image export, byte-preserving document export, bounded uploads, local endpoint validation, bounded CSRF refresh and explicit connection errors.
 - Native request/action/screen telemetry with W3C parent tracing, session propagation, logs and metrics.
 - Required native unit/integration/instrumentation, Maestro and Appium CI on both platforms; isolated devices, databases and OTLP acceptance fixtures.
-- Android development APK and Apple Silicon iOS simulator release bundle, runtime license inventory and preserved notices.
+- Android development APK and universal Intel/Apple Silicon iOS simulator release bundle, runtime license inventory and preserved notices.
 
 ### Fixed
 

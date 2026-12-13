@@ -55,7 +55,8 @@ def suite(name):
         require_xml(ROOT / 'apps/android/core/build/test-results' / task)
     elif name == 'ios-e2e':
         if not device: raise SystemExit('ZENBEEL_DEVICE is required')
-        text = command(['xcodebuild', '-project', 'apps/ios/Zenbeel.xcodeproj', '-scheme', 'Zenbeel', '-destination', f'platform=iOS Simulator,id={device}', '-derivedDataPath', 'artifacts/ios', '-parallel-testing-enabled', 'NO', 'CODE_SIGN_IDENTITY=-', 'test-without-building'], log)
+        env = dict(os.environ, TEST_RUNNER_ZENBEEL_MOBILE_URL=os.environ['ZENBEEL_MOBILE_URL'])
+        text = command(['xcodebuild', '-project', 'apps/ios/Zenbeel.xcodeproj', '-scheme', 'Zenbeel', '-destination', f'platform=iOS Simulator,id={device}', '-derivedDataPath', 'artifacts/ios', '-parallel-testing-enabled', 'NO', 'CODE_SIGN_IDENTITY=-', 'test-without-building'], log, env=env)
         validate_native_output('ios', text)
     elif name == 'android-e2e':
         if not device: raise SystemExit('ZENBEEL_DEVICE is required')

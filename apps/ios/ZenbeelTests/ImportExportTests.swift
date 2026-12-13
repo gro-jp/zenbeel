@@ -6,6 +6,18 @@ import UIKit
 @testable import Zenbeel
 
 @MainActor final class ImportExportTests: XCTestCase {
+    func testSystemShareProviderPreservesNameAndExactDocumentBytes() async throws {
+        let original = Data([0, 255, 13, 10, 99])
+        let provider = try SharePayload(name: "exact.bin", data: original).itemProvider()
+        XCTAssertEqual(provider.suggestedName, "exact.bin")
+        let received: Data = try await withCheckedThrowingContinuation { continuation in
+            provider.loadDataRepresentation(forTypeIdentifier: UTType.data.identifier) { data, error in
+                if let data { continuation.resume(returning: data) }
+                else { continuation.resume(throwing: error ?? NSError(domain: "ShareProvider", code: 1)) }
+            }
+        }
+        XCTAssertEqual(received, original)
+    }
     func testSharedImageHasNoLocationOrExifAndDocumentsKeepExactBytes() throws {
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 5))
         let image = renderer.image { context in UIColor.green.setFill(); context.fill(CGRect(x: 0, y: 0, width: 4, height: 5)) }

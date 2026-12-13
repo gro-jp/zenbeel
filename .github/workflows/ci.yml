@@ -226,6 +226,7 @@ jobs:
         if: always()
         with:
           name: native-test-results-android
+          include-hidden-files: true
           path: |
             artifacts/mobile
             apps/android/core/build/test-results
@@ -283,7 +284,7 @@ jobs:
         run: python3 scripts/mobile/device.py start --platform ios --state "$RUNNER_TEMP/zenbeel-mobile-device"
       - name: Build the native app and test runner
         run: |
-          xcodebuild -project apps/ios/Zenbeel.xcodeproj -scheme Zenbeel -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath artifacts/ios CODE_SIGN_IDENTITY=- build-for-testing
+          xcodebuild -project apps/ios/Zenbeel.xcodeproj -scheme Zenbeel -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath artifacts/ios CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build-for-testing
       - name: Native UI, import/export and privacy tests
         run: |
           source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
@@ -324,6 +325,7 @@ jobs:
         if: always()
         with:
           name: native-test-results-ios
+          include-hidden-files: true
           path: |
             artifacts/mobile
             artifacts/ios/Logs/Test

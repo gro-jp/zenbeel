@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
     val lifecycle = LocalLifecycleOwner.current
     val preview = remember { PreviewView(context) }
     val capture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }
+    var ready by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf(false) }
     DisposableEffect(lifecycle) {
         val future = ProcessCameraProvider.getInstance(context)
@@ -39,10 +40,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
                     val camera = future.get(); provider = camera
                     val viewfinder = Preview.Builder().build().also { it.surfaceProvider = preview.surfaceProvider }
                     camera.bindToLifecycle(lifecycle, CameraSelector.DEFAULT_BACK_CAMERA, viewfinder, capture)
+                    ready = true
                 } catch (_: Exception) { onError("The camera is unavailable. You can import a photo instead.") }
             }
         }, ContextCompat.getMainExecutor(context))
-        onDispose { disposed = true; provider?.unbindAll() }
+        onDispose { disposed = true; ready = false; provider?.unbindAll() }
     }
     Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         Text("Scan a document", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(20.dp))
@@ -68,7 +70,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
                     }
                     override fun onError(exception: ImageCaptureException) { capturing = false; onError("The camera could not capture the page. Please try again.") }
                 })
-            }, enabled = !capturing, modifier = Modifier.testTag("capture_scan")) { Text(if (capturing) "Preparing…" else "Capture page") }
+            }, enabled = ready && !capturing, modifier = Modifier.testTag("capture_scan")) { Text(if (!ready) "Starting camera…" else if (capturing) "Preparing…" else "Capture page") }
         }
     }
 }

@@ -22,7 +22,7 @@ with (diagnostics / ('appium-' + os.environ['ZENBEEL_MOBILE_PLATFORM'] + '.log')
                     if response.status == 200: break
             except OSError: time.sleep(.5)
         else: raise RuntimeError('Appium did not become ready')
-        subprocess.run([sys.executable, str(root / 'tests/e2e/appium/library.py')], check=True)
+        subprocess.run([sys.executable, str(root / 'tests/e2e/appium/library.py'), *sys.argv[1:]], check=True)
     finally:
         server.terminate()
         try: server.wait(timeout=30)
