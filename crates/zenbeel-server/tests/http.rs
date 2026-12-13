@@ -6,6 +6,9 @@ use sqlx::{Connection, PgConnection};
 use tower::ServiceExt;
 use zenbeel_server::{Config, app};
 
+#[path = "http/upload_retry.rs"]
+mod upload_retry;
+
 #[tokio::test]
 async fn web_and_api_cover_real_local_file_operations_and_security() {
     let admin =

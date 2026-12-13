@@ -119,6 +119,27 @@ impl Vault {
         Ok(blake3::hash(bytes).to_hex().to_string())
     }
 
+    /// Reuse a durable blob left by an interrupted database commit, but never replace it.
+    #[tracing::instrument(skip_all, name = "storage.ensure", fields(item.id = %id, byte_size = bytes.len()))]
+    pub fn write_or_verify(&self, id: Uuid, bytes: &[u8]) -> Result<String> {
+        let hash = blake3::hash(bytes).to_hex().to_string();
+        if self.path(id).try_exists()? {
+            self.read(id, &hash)?;
+            return Ok(hash);
+        }
+        match self.write(id, bytes) {
+            Ok(hash) => Ok(hash),
+            Err(error) => {
+                // A concurrent writer may have atomically published the same blob.
+                if !self.path(id).try_exists()? {
+                    return Err(error);
+                }
+                self.read(id, &hash)?;
+                Ok(hash)
+            }
+        }
+    }
+
     #[tracing::instrument(skip_all, name = "storage.decrypt", fields(item.id = %id))]
     pub fn read(&self, id: Uuid, hash: &str) -> Result<Vec<u8>> {
         let file = fs::read(self.path(id)).context("Encrypted file is unavailable")?;
@@ -173,6 +194,30 @@ impl Vault {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn interrupted_upload_reuses_verified_ciphertext_without_overwriting_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = Uuid::new_v4();
+        let vault = Vault::open(dir.path()).unwrap();
+        let hash = vault.write_or_verify(id, b"pending document").unwrap();
+        let path = dir.path().join("blobs").join(format!("{id}.enc"));
+        let original = fs::read(&path).unwrap();
+        drop(vault);
+        let reopened = Vault::open(dir.path()).unwrap();
+        assert_eq!(
+            reopened.write_or_verify(id, b"pending document").unwrap(),
+            hash
+        );
+        assert_eq!(fs::read(&path).unwrap(), original);
+        assert!(reopened.write_or_verify(id, b"different document").is_err());
+        assert_eq!(fs::read(&path).unwrap(), original);
+        let mut damaged = original.clone();
+        *damaged.last_mut().unwrap() ^= 1;
+        fs::write(&path, &damaged).unwrap();
+        assert!(reopened.write_or_verify(id, b"pending document").is_err());
+        assert_eq!(fs::read(&path).unwrap(), damaged);
+    }
 
     #[test]
     fn encrypted_bytes_round_trip_after_restart() {

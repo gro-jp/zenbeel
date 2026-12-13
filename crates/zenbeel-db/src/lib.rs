@@ -6,7 +6,9 @@ use sqlx::{
 };
 use std::str::FromStr;
 use uuid::Uuid;
-use zenbeel_core::{Item, Library, LibraryQuery, MAX_UPLOAD_BYTES, new_id, validate_name};
+use zenbeel_core::{
+    Item, Library, LibraryQuery, MAX_UPLOAD_BYTES, new_id, upload_id, validate_name,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -14,6 +16,8 @@ pub enum Error {
     NotFound,
     #[error("An item with that name already exists in this folder")]
     Conflict,
+    #[error("This upload request was already used for different content, a name or a folder")]
+    UploadConflict,
     #[error("This folder still contains files; move them out before putting it in Trash")]
     NotEmpty,
     #[error("{0}")]
@@ -39,6 +43,36 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Clone)]
 pub struct Db {
     pool: PgPool,
+}
+
+#[derive(Clone)]
+pub struct FileUpload {
+    pub parent: Option<Uuid>,
+    pub name: String,
+    pub size: i64,
+    pub hash: String,
+}
+
+/// The item and its immutable receipt remain invisible until the blob is durable.
+pub struct Upload<'a> {
+    item: Item,
+    transaction: Option<Transaction<'a, Postgres>>,
+}
+impl Upload<'_> {
+    pub fn item(&self) -> &Item {
+        &self.item
+    }
+    pub fn is_replay(&self) -> bool {
+        self.transaction.is_none()
+    }
+
+    #[tracing::instrument(skip_all, name = "db.transaction", fields(db.operation.name = "commit_upload", item.id = %self.item.id))]
+    pub async fn commit(self) -> Result<Item> {
+        if let Some(tx) = self.transaction {
+            tx.commit().await?;
+        }
+        Ok(self.item)
+    }
 }
 #[derive(sqlx::FromRow)]
 struct Record {
@@ -90,7 +124,7 @@ impl Db {
                 return Err(error.into());
             }
         }
-        sqlx::raw_sql("REVOKE CREATE ON SCHEMA public FROM PUBLIC; GRANT USAGE ON SCHEMA public TO zenbeel_app; GRANT SELECT, INSERT, UPDATE ON items TO zenbeel_app;")
+        sqlx::raw_sql("REVOKE CREATE ON SCHEMA public FROM PUBLIC; GRANT USAGE ON SCHEMA public TO zenbeel_app; GRANT SELECT, INSERT, UPDATE ON items TO zenbeel_app; REVOKE UPDATE, DELETE, TRUNCATE ON upload_receipts FROM zenbeel_app; GRANT SELECT, INSERT ON upload_receipts TO zenbeel_app;")
             .execute(&admin_pool).await?;
         admin_pool.close().await;
         let pool = PgPoolOptions::new()
@@ -154,6 +188,62 @@ impl Db {
             .bind(id).bind(actor).bind(parent).bind(name).bind(size).bind(hash).fetch_one(&mut *tx).await?;
         tx.commit().await?;
         Ok(item.into())
+    }
+
+    #[tracing::instrument(skip_all, name = "db.transaction", fields(db.operation.name = "begin_upload"))]
+    pub async fn begin_upload(
+        &self,
+        actor: Uuid,
+        request: Uuid,
+        file: &FileUpload,
+    ) -> Result<Upload<'_>> {
+        let name = validate_name(&file.name).map_err(Error::Invalid)?;
+        if !(0..=MAX_UPLOAD_BYTES as i64).contains(&file.size)
+            || file.hash.len() != 64
+            || !file
+                .hash
+                .bytes()
+                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+        {
+            return Err(Error::Invalid("Invalid file metadata".into()));
+        }
+        let id = upload_id(actor, request);
+        let mut tx = self.scoped(actor).await?;
+        // Transaction-scoped across all server processes, and released on rollback/crash.
+        // Hash collisions only serialize unrelated requests; receipts still match full IDs.
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(id.to_string())
+            .execute(&mut *tx)
+            .await?;
+        let previous = sqlx::query_as::<_, Record>("SELECT item_id AS id, parent_id, name, 'file'::text AS kind, byte_size, blake3_hash, created_at, NULL::timestamptz AS trashed_at FROM upload_receipts WHERE request_id = $1")
+            .bind(request).fetch_optional(&mut *tx).await?;
+        if let Some(previous) = previous {
+            if previous.name != name
+                || previous.parent_id != file.parent
+                || previous.byte_size != file.size
+                || previous.blake3_hash.as_deref() != Some(file.hash.as_str())
+            {
+                return Err(Error::UploadConflict);
+            }
+            tx.commit().await?;
+            tracing::info!(replayed = true, "upload receipt found");
+            return Ok(Upload {
+                item: previous.into(),
+                transaction: None,
+            });
+        }
+        check_parent(&mut tx, file.parent).await?;
+        // Validate name uniqueness and parent access before writing any encrypted bytes.
+        let record = sqlx::query_as::<_, Record>("INSERT INTO items (id, owner_id, parent_id, name, kind, byte_size, blake3_hash) VALUES ($1, $2, $3, $4, 'file', $5, $6) RETURNING *")
+            .bind(id).bind(actor).bind(file.parent).bind(&name).bind(file.size).bind(&file.hash)
+            .fetch_one(&mut *tx).await?;
+        sqlx::query("INSERT INTO upload_receipts (owner_id, request_id, item_id, parent_id, name, byte_size, blake3_hash, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)")
+            .bind(actor).bind(request).bind(id).bind(file.parent).bind(&name).bind(file.size)
+            .bind(&file.hash).bind(record.created_at).execute(&mut *tx).await?;
+        Ok(Upload {
+            item: record.into(),
+            transaction: Some(tx),
+        })
     }
     #[tracing::instrument(skip_all, name = "db.transaction", fields(db.operation.name = "library"))]
     pub async fn library(&self, actor: Uuid, query: &LibraryQuery) -> Result<Library> {

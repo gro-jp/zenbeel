@@ -18,9 +18,7 @@ use std::{
 };
 use tracing::Instrument;
 use uuid::Uuid;
-use zenbeel_core::{
-    LOCAL_ACTOR, LibraryQuery, MAX_UPLOAD_BYTES, new_id, validate_name, validate_size,
-};
+use zenbeel_core::{LOCAL_ACTOR, LibraryQuery, MAX_UPLOAD_BYTES, validate_name, validate_size};
 use zenbeel_db::Db;
 use zenbeel_storage::Vault;
 
@@ -67,7 +65,7 @@ impl From<zenbeel_db::Error> for AppError {
         use zenbeel_db::Error;
         let status = match &error {
             Error::NotFound => StatusCode::NOT_FOUND,
-            Error::Conflict | Error::NotEmpty => StatusCode::CONFLICT,
+            Error::Conflict | Error::NotEmpty | Error::UploadConflict => StatusCode::CONFLICT,
             Error::Invalid(_) => StatusCode::BAD_REQUEST,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         };
@@ -248,7 +246,9 @@ async fn items(
     Ok(Json(state.db.library(LOCAL_ACTOR, &query).await?))
 }
 async fn session(State(state): State<Shared>) -> Json<Value> {
-    Json(json!({"mode":"local", "csrf":state.csrf, "version":env!("CARGO_PKG_VERSION")}))
+    Json(
+        json!({"mode":"local", "csrf":state.csrf, "version":env!("CARGO_PKG_VERSION"), "capabilities":["upload-idempotency-v1"]}),
+    )
 }
 async fn ready(State(state): State<Shared>) -> Result<Json<Value>> {
     state.db.health().await.map_err(|_| {
@@ -378,29 +378,41 @@ async fn upload(
     check_csrf(&state, &headers, csrf.as_deref())?;
     let (name, bytes) = file.ok_or_else(|| AppError::invalid("Choose a file to upload"))?;
     let size = bytes.len() as i64;
-    let id = new_id();
-    let vault = state.vault.clone();
-    let span = tracing::Span::current();
-    let hash = tokio::task::spawn_blocking(move || span.in_scope(|| vault.write(id, &bytes)))
-        .await
-        .map_err(|_| AppError::internal())?
-        .map_err(|_| AppError::internal())?;
-    let item = match state
-        .db
-        .create_file(LOCAL_ACTOR, id, folder, &name, size, &hash)
-        .await
-    {
-        Ok(item) => item,
-        Err(error) => {
-            let vault = state.vault.clone();
-            tokio::task::spawn_blocking(move || vault.remove(id))
-                .await
-                .map_err(|_| AppError::internal())?
-                .map_err(|_| AppError::internal())?;
-            return Err(error.into());
-        }
+    let keys: Vec<_> = headers.get_all("idempotency-key").iter().collect();
+    let request = match keys.as_slice() {
+        [] => Uuid::new_v4(), // Older clients retain their one-request behavior.
+        [value] => value
+            .to_str()
+            .ok()
+            .filter(|value| value.len() == 36)
+            .and_then(|value| Uuid::parse_str(value).ok())
+            .ok_or_else(|| AppError::invalid("Idempotency-Key must contain one UUID"))?,
+        _ => return Err(AppError::invalid("Idempotency-Key must contain one UUID")),
     };
-    tracing::info!(item.id=%id, byte_size=size, "file uploaded");
+    let metadata = zenbeel_db::FileUpload {
+        parent: folder,
+        name,
+        size,
+        hash: zenbeel_core::content_hash(&bytes),
+    };
+    let pending = state
+        .db
+        .begin_upload(LOCAL_ACTOR, request, &metadata)
+        .await?;
+    let id = pending.item().id;
+    let replayed = pending.is_replay();
+    if !replayed {
+        let vault = state.vault.clone();
+        let span = tracing::Span::current();
+        tokio::task::spawn_blocking(move || span.in_scope(|| vault.write_or_verify(id, &bytes)))
+            .await
+            .map_err(|_| AppError::internal())?
+            .map_err(|_| AppError::internal())?;
+    }
+    // A failed COMMIT acknowledgement may still mean success. Keep the encrypted
+    // blob: the same request identity verifies/reuses it after a rollback or crash.
+    let item = pending.commit().await?;
+    tracing::info!(item.id=%id, byte_size=size, replayed, "upload completed");
     finish(
         &state,
         &headers,

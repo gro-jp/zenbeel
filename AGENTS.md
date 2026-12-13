@@ -66,6 +66,10 @@ All autonomous and interactive AI coding agents (`claude`, `codex`, `gemini`, `a
 2. **Required CI:** Every PR starts CI automatically. The `Merge gate` must pass
    with an up-to-date branch before a squash merge. Source branches in this
    repository are deleted automatically after merge.
+   `main` is the single source of truth. Use a short-lived GitHub branch and PR
+   for one focused milestone; do not accumulate work on long-running feature,
+   integration, or release branches. Merge and delete the source branch, then
+   synchronize local `main` before creating the next milestone's branch.
 3. **Monorepo test coverage:** Unit, integration, and e2e lanes cover Rust, HARM,
    Kotlin/Android, and Swift/iOS. Native mobile flows also run through Maestro
    and Appium on both platforms; browser flows run through Playwright.
