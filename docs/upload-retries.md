@@ -42,8 +42,9 @@ This release retains receipts, including those for trashed files.
 An upload's item and receipt commit in one transaction after its encrypted bytes
 are durable. A transaction-scoped database lock serializes matching request IDs.
 The blob identity is stable for the actor and request ID. If a process stops
-after storing the blob but before committing metadata, a retry verifies and
-reuses that blob. Existing ciphertext is never overwritten to make a retry pass.
+after storing the blob but before committing metadata, a retry verifies, syncs
+and reuses that blob. Failed durability barriers remain errors even when the
+bytes can be read back. Existing ciphertext is never overwritten to make a retry pass.
 
 A failed database commit acknowledgement has an uncertain outcome. The server
 therefore keeps the encrypted blob; removing it could destroy an upload that
