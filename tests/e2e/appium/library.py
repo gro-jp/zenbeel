@@ -161,7 +161,9 @@ class NativeLibraryTests(unittest.TestCase):
             anchor = self.element('new_note').rect
             self.driver.execute_script('mobile: dragFromToForDuration', {'duration': 0.5, 'fromX': self.driver.get_window_size()['width'] - 30, 'fromY': anchor['y'] + anchor['height'] / 2, 'toX': 30, 'toY': anchor['y'] + anchor['height'] / 2})
             self.tap('import_photo')
-            self.wait.until(lambda d: d.find_elements(AppiumBy.IOS_PREDICATE, 'type == "XCUIElementTypeImage" AND label BEGINSWITH "Photo,"'))[0].click()
+            # Photos recycles grid cells while thumbnails load. Resolve and tap
+            # within the same bounded wait, including stale-element recovery.
+            self.tap_locator(AppiumBy.IOS_PREDICATE, 'type == "XCUIElementTypeImage" AND label BEGINSWITH "Photo,"')
             query = 'Photo-'
         def imported(_):
             return next((item for item in self.items(query) if item['id'] not in previous), False)
