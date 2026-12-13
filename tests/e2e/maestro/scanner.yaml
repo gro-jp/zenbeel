@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 appId: org.zenbeel.app
 ---
+- launchApp:
+    permissions:
+      android.permission.CAMERA: unset
 - swipe:
     from:
       id: import_file
@@ -9,9 +12,21 @@ appId: org.zenbeel.app
 - tapOn:
     id: scan_document
     enabled: true
+- tapOn:
+    id: 'com.android.permissioncontroller:id/permission_allow_foreground_only_button'
+- extendedWaitUntil:
+    visible:
+      id: scan_page_count
+      text: '0 / 5 pages'
+    timeout: 30000
 - assertVisible:
     id: save_scan
     enabled: false
+- extendedWaitUntil:
+    visible:
+      id: capture_scan
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: capture_scan
     enabled: true
