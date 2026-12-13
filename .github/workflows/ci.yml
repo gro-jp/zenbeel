@@ -154,7 +154,8 @@ jobs:
             target
           key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.job }}
           restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
-      - uses: actions/cache@3edfce9056124e459a23f683a21433670d47daca
+      - uses: actions/cache/restore@3edfce9056124e459a23f683a21433670d47daca
+        id: mobile-cache
         with:
           path: |
             ~/.gradle/caches
@@ -186,13 +187,22 @@ jobs:
           ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:exportRuntimeDependencies
           cd ../..
           python3 scripts/mobile/licenses.py --check
+      - name: Install pinned Maestro and Appium tooling
+        run: python3 scripts/mobile/tools.py android --root "$RUNNER_TEMP/zenbeel-mobile-tools"
+      - name: Cache validated native dependencies and tools
+        if: steps.mobile-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ${{ runner.temp }}/zenbeel-mobile-tools
+          key: ${{ steps.mobile-cache.outputs.cache-primary-key }}
       - name: Native UI, import/export and privacy tests
         run: |
           source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
           source "$RUNNER_TEMP/zenbeel-mobile-device/device.env"
           bash scripts/ci/run_suite.sh android-e2e
-      - name: Install pinned Maestro and Appium tooling
-        run: python3 scripts/mobile/tools.py android --root "$RUNNER_TEMP/zenbeel-mobile-tools"
       - name: Maestro native acceptance
         run: |
           source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
@@ -257,7 +267,8 @@ jobs:
             target
           key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.job }}
           restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
-      - uses: actions/cache@3edfce9056124e459a23f683a21433670d47daca
+      - uses: actions/cache/restore@3edfce9056124e459a23f683a21433670d47daca
+        id: mobile-cache
         with:
           path: |
             ~/.gradle/caches
@@ -285,13 +296,22 @@ jobs:
       - name: Build the native app and test runner
         run: |
           xcodebuild -project apps/ios/Zenbeel.xcodeproj -scheme Zenbeel -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath artifacts/ios CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build-for-testing
+      - name: Install pinned Maestro and Appium tooling
+        run: python3 scripts/mobile/tools.py ios --root "$RUNNER_TEMP/zenbeel-mobile-tools"
+      - name: Cache validated native dependencies and tools
+        if: steps.mobile-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ${{ runner.temp }}/zenbeel-mobile-tools
+          key: ${{ steps.mobile-cache.outputs.cache-primary-key }}
       - name: Native UI, import/export and privacy tests
         run: |
           source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
           source "$RUNNER_TEMP/zenbeel-mobile-device/device.env"
           bash scripts/ci/run_suite.sh ios-e2e
-      - name: Install pinned Maestro and Appium tooling
-        run: python3 scripts/mobile/tools.py ios --root "$RUNNER_TEMP/zenbeel-mobile-tools"
       - name: Maestro native acceptance
         run: |
           source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"

@@ -21,10 +21,25 @@ from selenium.common.exceptions import StaleElementReferenceException
 
 PLATFORM = os.environ['ZENBEEL_MOBILE_PLATFORM']
 
+def prepare_ios_photo():
+    marker = uuid.uuid4().hex[:10]
+    def chunk(kind, value):
+        return struct.pack('>I', len(value)) + kind + value + struct.pack('>I', zlib.crc32(kind + value) & 0xffffffff)
+    original = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 32, 32, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress((b'\0' + bytes.fromhex(marker[:6]) * 32) * 32)) + chunk(b'IEND', b'')
+    fixture = Path('artifacts/mobile/import-' + marker + '.png')
+    fixture.parent.mkdir(parents=True, exist_ok=True); fixture.write_bytes(original)
+    # A fresh hosted simulator may spend several minutes initializing Photos.
+    # Fixture preparation must finish before the live Appium session starts.
+    print('Preparing the iOS photo fixture before starting Appium...', flush=True)
+    subprocess.run(['xcrun', 'simctl', 'addmedia', os.environ['ZENBEEL_DEVICE'], str(fixture)], check=True, timeout=600)
+    print('iOS photo fixture ready.', flush=True)
+    return original
+
 class NativeLibraryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         if PLATFORM == 'ios':
+            cls.photo_bytes = prepare_ios_photo()
             options = XCUITestOptions().load_capabilities({
                 'platformName': 'iOS', 'appium:automationName': 'XCUITest',
                 'appium:udid': os.environ['ZENBEEL_DEVICE'], 'appium:bundleId': 'org.zenbeel.app',
@@ -140,11 +155,7 @@ class NativeLibraryTests(unittest.TestCase):
             self.tap_locator(AppiumBy.ANDROID_PREDICATE, 'text == "' + name + '"')
             query = name
         else:
-            def chunk(kind, value):
-                return struct.pack('>I', len(value)) + kind + value + struct.pack('>I', zlib.crc32(kind + value) & 0xffffffff)
-            original = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 32, 32, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress((b'\0' + bytes.fromhex(marker[:6]) * 32) * 32)) + chunk(b'IEND', b'')
-            fixture = Path('artifacts/mobile/import-' + marker + '.png'); fixture.parent.mkdir(parents=True, exist_ok=True); fixture.write_bytes(original)
-            subprocess.run(['xcrun', 'simctl', 'addmedia', os.environ['ZENBEEL_DEVICE'], str(fixture)], check=True)
+            original = self.photo_bytes
             # The horizontal action strip extends beyond a phone's viewport.
             anchor = self.element('new_note').rect
             self.driver.execute_script('mobile: dragFromToForDuration', {'duration': 0.5, 'fromX': self.driver.get_window_size()['width'] - 30, 'fromY': anchor['y'] + anchor['height'] / 2, 'toX': 30, 'toY': anchor['y'] + anchor['height'] / 2})
