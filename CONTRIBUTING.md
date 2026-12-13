@@ -18,6 +18,9 @@ short-lived branch and pull request. Direct pushes, force pushes, and deletion
 of `main` are blocked. CI starts automatically for every PR and the required
 `Merge gate` must pass before merging. Merged source branches are deleted
 automatically in this repository; contributors may delete their fork branches.
+`main` is the single source of truth. Publish a focused branch and PR on GitHub
+for each milestone. Merge and delete it before starting the next milestone from
+updated `main`; do not keep long-running feature, integration, or release branches.
 
 1. Fork the repository or create a branch if you have write access.
 2. Keep the change focused; explain the problem and resulting behavior in the PR.

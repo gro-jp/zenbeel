@@ -6,6 +6,22 @@ version compatibility.
 
 ## Unreleased
 
+## v0.0.4 — 2026-12-14
+
+### Added
+
+- Opt-in upload request IDs and immutable receipts for safe replay after a lost response, concurrent requests or a server restart.
+- Actor/ring-scoped receipt storage with forced RLS, an additive automatic migration and non-destructive recovery of interrupted encrypted writes.
+- Session capability discovery and test-first coverage of replay conflicts, receipt isolation, ciphertext reuse and subsequent file changes.
+
+### Changed
+
+- Codified short-lived GitHub branches and PRs per milestone, with `main` as the single source of truth and source-branch deletion after merge.
+
+### Scope
+
+- Server retry support is available to API clients that opt in. Native retry controls follow in the next milestone; current native operations remain unchanged.
+
 ## v0.0.3 — 2026-12-13
 
 ### Added

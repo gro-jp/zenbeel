@@ -8,6 +8,9 @@ use uuid::Uuid;
 use zenbeel_core::{LibraryQuery, new_id};
 use zenbeel_db::Db;
 
+#[path = "library/uploads.rs"]
+mod uploads;
+
 #[tokio::test]
 async fn persisted_operations_and_forced_row_security() {
     let admin = std::env::var("ZENBEEL_TEST_DATABASE_URL")

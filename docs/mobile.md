@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
 # Native mobile preview
 
-Zenbeel includes Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. Version 0.0.3 adds Android multi-page scanning. Both apps talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
+Zenbeel includes Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. Version 0.0.3 introduced Android multi-page scanning. The v0.0.4 previews retain these operations; explicit retry controls will adopt the new [server upload contract](upload-retries.md) in the next milestone. Both apps talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
 
 ## Available operations
 
@@ -13,10 +13,10 @@ Android scans stay in memory until you choose **Save PDF**. Capture pages in ord
 
 ## Run Android
 
-Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.3-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
+Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.4-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
 
 ```sh
-adb install zenbeel-v0.0.3-android-debug.apk
+adb install zenbeel-v0.0.4-android-debug.apk
 adb reverse tcp:7140 tcp:7140
 adb shell am start -n org.zenbeel.app/.MainActivity
 ```
@@ -25,10 +25,10 @@ Select a device explicitly with `adb -s SERIAL` when more than one is attached. 
 
 ## Run iOS
 
-The release contains `zenbeel-v0.0.3-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
+The release contains `zenbeel-v0.0.4-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
 
 ```sh
-xcrun simctl install booted zenbeel-v0.0.3-ios-simulator/Zenbeel.app
+xcrun simctl install booted zenbeel-v0.0.4-ios-simulator/Zenbeel.app
 xcrun simctl launch booted org.zenbeel.app --workspace http://127.0.0.1:7140
 ```
 

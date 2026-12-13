@@ -10,6 +10,24 @@ pub fn new_id() -> Uuid {
     Uuid::from_bytes(ulid::Ulid::new().to_bytes())
 }
 
+pub fn content_hash(bytes: &[u8]) -> String {
+    blake3::hash(bytes).to_hex().to_string()
+}
+
+/// Stable blob identity for one actor's upload request, including an interrupted attempt.
+/// This identifier is not an authorization token; database access remains actor-scoped.
+pub fn upload_id(actor: Uuid, request: Uuid) -> Uuid {
+    let mut hash = blake3::Hasher::new();
+    hash.update(b"zenbeel-upload-id-v1\0");
+    hash.update(actor.as_bytes());
+    hash.update(request.as_bytes());
+    let mut bytes = [0; 16];
+    bytes.copy_from_slice(&hash.finalize().as_bytes()[..16]);
+    bytes[6] = (bytes[6] & 0x0f) | 0x80;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    Uuid::from_bytes(bytes)
+}
+
 pub fn validate_name(name: &str) -> Result<String, String> {
     let name = name.trim();
     if name.is_empty()
@@ -68,6 +86,21 @@ pub struct LibraryQuery {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upload_identity_is_stable_and_scoped_to_the_actor() {
+        let actor = new_id();
+        let key = Uuid::new_v4();
+        let id = upload_id(actor, key);
+        assert_eq!(id, upload_id(actor, key));
+        assert_ne!(id, upload_id(new_id(), key));
+        assert_ne!(id, upload_id(actor, Uuid::new_v4()));
+        assert_eq!(id.get_version_num(), 8);
+        assert_eq!(
+            content_hash(b"hello"),
+            "ea8f163db38682925e4491c5e58d4bb3506ef8c14eb78a86e908c5624a67200f"
+        );
+    }
 
     #[test]
     fn names_are_trimmed_and_unicode_is_preserved() {

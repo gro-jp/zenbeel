@@ -119,6 +119,30 @@ impl Vault {
         Ok(blake3::hash(bytes).to_hex().to_string())
     }
 
+    /// Reuse a durable blob left by an interrupted database commit, but never replace it.
+    #[tracing::instrument(skip_all, name = "storage.ensure", fields(item.id = %id, byte_size = bytes.len()))]
+    pub fn write_or_verify(&self, id: Uuid, bytes: &[u8]) -> Result<String> {
+        let hash = blake3::hash(bytes).to_hex().to_string();
+        if !self.path(id).try_exists()? {
+            match self.write(id, bytes) {
+                Ok(hash) => return Ok(hash),
+                Err(error) => {
+                    // A concurrent writer may have atomically published the same blob.
+                    if !self.path(id).try_exists()? {
+                        return Err(error);
+                    }
+                }
+            }
+        }
+        self.read(id, &hash)?;
+        // A previous writer may have stopped after publish but before syncing
+        // the directory. Verification alone does not establish durability.
+        fs::File::open(self.path(id))?.sync_all()?;
+        #[cfg(unix)]
+        fs::File::open(&self.blobs)?.sync_all()?;
+        Ok(hash)
+    }
+
     #[tracing::instrument(skip_all, name = "storage.decrypt", fields(item.id = %id))]
     pub fn read(&self, id: Uuid, hash: &str) -> Result<Vec<u8>> {
         let file = fs::read(self.path(id)).context("Encrypted file is unavailable")?;
@@ -173,6 +197,55 @@ impl Vault {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn interrupted_upload_reuses_verified_ciphertext_without_overwriting_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = Uuid::new_v4();
+        let vault = Vault::open(dir.path()).unwrap();
+        let hash = vault.write_or_verify(id, b"pending document").unwrap();
+        let path = dir.path().join("blobs").join(format!("{id}.enc"));
+        let original = fs::read(&path).unwrap();
+        drop(vault);
+        let reopened = Vault::open(dir.path()).unwrap();
+        assert_eq!(
+            reopened.write_or_verify(id, b"pending document").unwrap(),
+            hash
+        );
+        assert_eq!(fs::read(&path).unwrap(), original);
+        assert!(reopened.write_or_verify(id, b"different document").is_err());
+        assert_eq!(fs::read(&path).unwrap(), original);
+        let mut damaged = original.clone();
+        *damaged.last_mut().unwrap() ^= 1;
+        fs::write(&path, &damaged).unwrap();
+        assert!(reopened.write_or_verify(id, b"pending document").is_err());
+        assert_eq!(fs::read(&path).unwrap(), damaged);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn retry_does_not_hide_a_failed_directory_sync() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        let id = Uuid::new_v4();
+        let existing = Uuid::new_v4();
+        vault.write(existing, b"durability matters").unwrap();
+        // Write/search permission allows publishing a blob, but opening the
+        // directory for the durability barrier must fail without read access.
+        let blobs = dir.path().join("blobs");
+        fs::set_permissions(&blobs, fs::Permissions::from_mode(0o300)).unwrap();
+        let unavailable = fs::File::open(&blobs).is_err();
+        let results = [id, existing].map(|id| vault.write_or_verify(id, b"durability matters"));
+        fs::set_permissions(&blobs, fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(unavailable, "Run storage tests as an unprivileged user");
+        assert!(
+            results.iter().all(Result::is_err),
+            "A failed durability barrier must not be reported as a saved upload"
+        );
+        // The encrypted blob is retained and can be recovered once sync works.
+        assert!(vault.write_or_verify(id, b"durability matters").is_ok());
+    }
 
     #[test]
     fn encrypted_bytes_round_trip_after_restart() {
