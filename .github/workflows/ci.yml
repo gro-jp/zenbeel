@@ -162,6 +162,7 @@ jobs:
             ~/.gradle/wrapper
             ${{ runner.temp }}/zenbeel-mobile-tools
           key: mobile-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/mobile/tools.py', 'apps/android/**/*.gradle.kts', 'apps/android/**/gradle.lockfile') }}
+          restore-keys: mobile-${{ runner.os }}-${{ runner.arch }}-
       - name: Prepare native toolchain
         run: |
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
@@ -275,6 +276,7 @@ jobs:
             ~/.gradle/wrapper
             ${{ runner.temp }}/zenbeel-mobile-tools
           key: mobile-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/mobile/tools.py', 'apps/android/**/*.gradle.kts', 'apps/android/**/gradle.lockfile') }}
+          restore-keys: mobile-${{ runner.os }}-${{ runner.arch }}-
       - name: Prepare native toolchain
         run: |
           xcodebuild -version

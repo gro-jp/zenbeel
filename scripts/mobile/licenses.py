@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -45,9 +46,10 @@ def fetch_pom(coordinate):
     group, name, version = coordinate.split(':')
     if not all(re.fullmatch(r'[A-Za-z0-9_.-]+', part) for part in [group, name, version]):
         raise ValueError('Invalid Maven coordinate: ' + coordinate)
-    cached = list((Path.home() / '.gradle/caches/modules-2/files-2.1' / group / name / version).glob(f'*/{name}-{version}.pom'))
+    gradle_home = Path(os.environ.get('GRADLE_USER_HOME', str(Path.home() / '.gradle')))
+    cached = list((gradle_home / 'caches/modules-2/files-2.1' / group / name / version).glob(f'*/{name}-{version}.pom'))
     if cached: return cached[0].read_bytes()
-    repository = 'https://dl.google.com/dl/android/maven2/' if group.startswith(('androidx.', 'com.android.')) else 'https://repo.maven.apache.org/maven2/'
+    repository = 'https://dl.google.com/dl/android/maven2/' if group.startswith(('androidx.', 'com.android.')) else 'https://maven-central.storage-download.googleapis.com/maven2/'
     url = repository + group.replace('.', '/') + f'/{name}/{version}/{name}-{version}.pom'
     context = ssl.create_default_context(cafile='/etc/ssl/cert.pem') if Path('/etc/ssl/cert.pem').exists() else ssl.create_default_context()
     with urllib.request.urlopen(url, context=context, timeout=30) as response: return response.read()

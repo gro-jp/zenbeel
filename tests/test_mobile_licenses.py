@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 import importlib.util
+import os
 from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('mobile_licenses', Path(__file__).resolve().parents[1] / 'scripts/mobile/licenses.py')
 licenses = importlib.util.module_from_spec(spec)
@@ -14,6 +17,14 @@ class MobileLicenseTests(unittest.TestCase):
     def test_known_permissive_runtime_license(self):
         self.assertEqual(licenses.license_from_pom(self.pom('The Apache Software License, Version 2.0', 'https://www.apache.org/licenses/LICENSE-2.0.txt')), 'Apache-2.0')
         self.assertEqual(licenses.license_from_pom(self.pom('MIT License')), 'MIT')
+
+    def test_license_check_uses_the_selected_gradle_cache_without_network(self):
+        with tempfile.TemporaryDirectory() as directory:
+            pom = Path(directory) / 'caches/modules-2/files-2.1/org.example/library/1.0/hash/library-1.0.pom'
+            pom.parent.mkdir(parents=True)
+            pom.write_bytes(self.pom('MIT License'))
+            with patch.dict(os.environ, {'GRADLE_USER_HOME': directory}), patch.object(licenses.urllib.request, 'urlopen', side_effect=AssertionError('Cached metadata must not require the network')):
+                self.assertEqual(licenses.license_from_pom(licenses.fetch_pom('org.example:library:1.0')), 'MIT')
 
     def test_parent_license_is_resolved_and_cycles_fail_closed(self):
         child = b'<project><parent><groupId>example</groupId><artifactId>parent</artifactId><version>1</version></parent></project>'

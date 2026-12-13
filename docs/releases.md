@@ -36,4 +36,4 @@ The first release is v0.0.1. Subsequent counters are allocated with `scripts/rel
 
 `Release readiness` remains a read-only manual preview of the next counter. All source/version changes go through PRs; administrators and release automation have no direct-push bypass to main.
 
-Starting with v0.0.2, the complete release set also requires the tested Android development APK and Apple Silicon iOS simulator bundle. APK provenance is embedded in `assets/SOURCE_COMMIT`; the iOS archive includes `SOURCE_COMMIT`. Mobile preview distribution and signing limits are described in [the mobile guide](mobile.md).
+Starting with v0.0.2, the complete release set also requires the tested Android development APK and universal Intel/Apple Silicon iOS simulator bundle. APK provenance is embedded in `assets/SOURCE_COMMIT`; the iOS archive includes `SOURCE_COMMIT`. Mobile preview distribution and signing limits are described in [the mobile guide](mobile.md).
