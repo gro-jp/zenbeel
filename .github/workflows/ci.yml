@@ -44,6 +44,10 @@ jobs:
         run: python3 scripts/release_version.py
       - name: Validate local infrastructure configuration
         run: docker compose -f deploy/compose.yaml config --quiet
+      - name: Validate versioned deployment automation
+        run: |
+          python3 scripts/github_settings.py --check-files
+          bash -n install.sh scripts/ci/*.sh tests/e2e/playwright/run.sh
       - name: Check committed whitespace
         run: git diff --check "$(git hash-object -t tree /dev/null)" HEAD
 
@@ -58,6 +62,14 @@ jobs:
         with:
           persist-credentials: false
       - run: bash scripts/ci/setup_rust.sh
+      - uses: actions/cache@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.job }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
       - name: Install the pinned license checker
         run: |
           rustup toolchain install stable --profile minimal
@@ -82,6 +94,14 @@ jobs:
         with:
           persist-credentials: false
       - run: bash scripts/ci/setup_rust.sh
+      - uses: actions/cache@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.job }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
       - run: bash scripts/ci/run_suite.sh "${{ matrix.suite }}"
 
   harm:
@@ -99,6 +119,14 @@ jobs:
         with:
           persist-credentials: false
       - run: bash scripts/ci/setup_rust.sh
+      - uses: actions/cache@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.job }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
       - run: bash scripts/ci/run_suite.sh "${{ matrix.suite }}"
 
   android:
@@ -188,12 +216,98 @@ jobs:
         with:
           persist-credentials: false
       - run: bash scripts/ci/setup_rust.sh
+      - uses: actions/cache@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.job }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
       - run: bash scripts/ci/run_suite.sh playwright
+
+  packages:
+    name: Package / ${{ matrix.target }}
+    needs: repository
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, target: x86_64-unknown-linux-musl}
+          - {runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl}
+          - {runner: macos-15-intel, target: x86_64-apple-darwin}
+          - {runner: macos-15, target: aarch64-apple-darwin}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/ci/setup_rust.sh
+      - uses: actions/cache@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.job }}
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
+      - name: Install target toolchain
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          rustup target add "$TARGET"
+          if [[ "$RUNNER_OS" == Linux ]]; then sudo apt-get update && sudo apt-get install -y musl-tools; fi
+      - name: Build native release and test domain invariants
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          cargo test --locked --workspace --lib --bins
+          cargo build --locked --release --target "$TARGET" -p zenbeel-server
+          "target/$TARGET/release/zenbeel-server" --version
+          python3 -m unittest discover -s tests -v
+          python3 scripts/package.py --target "$TARGET"
+      - name: Prepare browser acceptance tools
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r tests/e2e/playwright/requirements.txt
+          .venv/bin/python -m playwright install --with-deps chromium
+      - name: Build and exercise the Docker installation
+        if: runner.os == 'Linux'
+        run: bash scripts/ci/container.sh
+      - name: Exercise native systemd installation
+        if: runner.os == 'Linux'
+        run: bash scripts/ci/native-linux.sh
+      - name: Validate launchd configuration
+        if: runner.os == 'macOS'
+        run: |
+          python3 -c 'import sys; sys.path.insert(0, "scripts/install"); from config import launchd; from pathlib import Path; Path("/tmp/zenbeel.plist").write_bytes(launchd("/tmp/Zenbeel App", "/tmp/Zenbeel Data", sys.executable))'
+          plutil -lint /tmp/zenbeel.plist
+      - name: Exercise the Kubernetes installation
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: bash scripts/ci/kubernetes.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-${{ matrix.target }}
+          path: artifacts/release/*
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: failure()
+        with:
+          name: diagnostics-${{ matrix.target }}
+          path: |
+            artifacts/browser
+            artifacts/kubernetes
+          retention-days: 7
 
   merge-gate:
     name: Merge gate
     if: always()
-    needs: [repository, rust-quality, rust, harm, android, ios, mobile-android, mobile-ios, playwright]
+    needs: [repository, rust-quality, rust, harm, android, ios, mobile-android, mobile-ios, playwright, packages]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -214,7 +328,7 @@ jobs:
               "android": ["android", "mobile-android"],
               "ios": ["ios", "mobile-ios"],
           }
-          required = {"repository"}
+          required = {"repository", "packages"}
           for component, lanes in groups.items():
               if components.get(component) == "true":
                   required.update(lanes)

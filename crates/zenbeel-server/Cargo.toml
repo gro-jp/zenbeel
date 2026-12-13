@@ -1,0 +1,33 @@
+[package]
+name = "zenbeel-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+hex.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+subtle = "2"
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+zenbeel-core.workspace = true
+zenbeel-db.workspace = true
+zenbeel-storage.workspace = true
+zenbeel-telemetry.workspace = true
+zenbeel-web-ui.workspace = true
+
+[dev-dependencies]
+sqlx.workspace = true
+tempfile.workspace = true
+tower.workspace = true
+
+[lints]
+workspace = true

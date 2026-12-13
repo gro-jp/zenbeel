@@ -1,0 +1,11 @@
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+# Third-party notices
+
+Original Zenbeel code is licensed under `MIT OR Apache-2.0`. Third-party code retains its own copyright and license.
+
+- HTMX 4.0.2, copyright Big Sky Software: BSD Zero-Clause. Vendored license: `crates/zenbeel-web-ui/assets/vendor/htmx.LICENSE`; release copy: `licenses/htmx-4.0.2-LICENSE`.
+- Rust dependencies are locked in `Cargo.lock` and checked by `cargo deny check licenses`. Every native release includes `licenses/inventory.json` and the upstream license/notice files from the resolved crate sources.
+- PostgreSQL/pgvector, ClickStack/ClickHouse, Docker/Moby, Colima, Kubernetes and kind are separate system services/tools, downloaded from their upstream distributors. Their licenses remain with those distributions. They are not relicensed by Zenbeel.
+- macOS, Linux distribution packages, and certificate trust stores are supplied by the operating system. No proprietary mobile scanner SDK is included.
+
+CI checks the native application dependency graph against `deny.toml`; bundled dependency licenses must be retained when redistributing binary archives.

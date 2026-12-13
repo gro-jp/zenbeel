@@ -24,6 +24,9 @@ services:
     image: clickhouse/clickstack-all-in-one:2.40.0
     container_name: zenbeel-clickstack
     restart: unless-stopped
+    environment:
+      INGESTION_API_KEY: zenbeel-dev-telemetry
+      HYPERDX_OTEL_BATCH_TIMEOUT: 1s
     ports:
       - "127.0.0.1:8080:8080" # ClickStack UI (Traces, Logs, Metrics, Browser/Mobile RUM Sessions)
       - "127.0.0.1:4317:4317" # OTLP gRPC Receiver (Rust backend, CLI, workers)

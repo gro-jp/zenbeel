@@ -1,9 +1,6 @@
 # Contributing to Zenbeel
 
-Zenbeel is at the architecture and repository-foundation stage. There is no
-application build or published release yet. Documentation reviews, threat-model
-feedback, accessible design suggestions, and focused implementation proposals
-are welcome.
+Zenbeel v0.0.1 implements a local Rust/HARM file library. Documentation reviews, tests, accessible design improvements and focused implementation proposals are welcome.
 
 ## Start here
 
@@ -33,7 +30,7 @@ for the sole maintainer's own PRs; PR review and passing CI remain required.
 
 ## Local checks
 
-Python 3.11 or later and Git are sufficient for the current scaffold:
+Python 3.11 or later and Git run the repository automation checks:
 
 ```sh
 python3 scripts/check_repository.py
@@ -92,3 +89,5 @@ covers documentation, configuration, and assets as well.
 Versions are sequential counters, not SemVer compatibility promises. See
 [the release policy](docs/releases.md). Building and publishing releases will be
 enabled in a later implementation phase; a PR merge currently publishes nothing.
+
+Application changes also require the Rust, PostgreSQL, browser and license checks listed in [README](README.md). Write a failing behavioral test before implementing domain, parser, API or installer logic. Include the regression test with the fix. CI builds every supported release target and exercises Docker/Kubernetes installations; do not weaken these gates to merge a change.

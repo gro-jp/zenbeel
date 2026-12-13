@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zenbeel
+      POSTGRES_DB: zenbeel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run the installer to generate credentials}
+    ports: ['127.0.0.1:${ZENBEEL_PG_PORT}:5432']
+    volumes: ['postgres:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'zenbeel']
+      interval: 3s
+      timeout: 3s
+      retries: 60
+  clickstack:
+    image: clickhouse/clickstack-all-in-one:2.40.0
+    restart: unless-stopped
+    environment:
+      INGESTION_API_KEY: ${ZENBEEL_OTLP_KEY:?Run the installer}
+      HYPERDX_OTEL_BATCH_TIMEOUT: 1s
+    ports: ['127.0.0.1:${ZENBEEL_OTLP_PORT}:4318', '127.0.0.1:${ZENBEEL_CLICKSTACK_PORT}:8080']
+    volumes: ['clickhouse:/var/lib/clickhouse', 'clickstack:/data/db']
+    healthcheck:
+      test: ['CMD', 'bash', '-c', 'echo > /dev/tcp/127.0.0.1/4318']
+      interval: 5s
+      timeout: 3s
+      retries: 60
+  zenbeel:
+    profiles: [app]
+    image: ${ZENBEEL_IMAGE:?Run the installer}
+    restart: unless-stopped
+    user: '10001:10001'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      postgres: {condition: service_healthy}
+      clickstack: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgres://zenbeel:${POSTGRES_PASSWORD}@postgres:5432/zenbeel
+      ZENBEEL_DB_PASSWORD: ${ZENBEEL_DB_PASSWORD}
+      ZENBEEL_DATA_DIR: /data
+      ZENBEEL_PORT: '7140'
+      ZENBEEL_CONTAINER: '1'
+      OTEL_EXPORTER_OTLP_HTTP_ENDPOINT: http://clickstack:4318
+      ZENBEEL_OTLP_KEY: ${ZENBEEL_OTLP_KEY}
+    ports: ['127.0.0.1:${ZENBEEL_HTTP_PORT}:7140']
+    volumes: ['library:/data']
+    healthcheck:
+      test: ['CMD', '/usr/local/bin/zenbeel-server', '--healthcheck']
+      interval: 5s
+      timeout: 3s
+      retries: 60
+volumes:
+  postgres:
+  clickhouse:
+  clickstack:
+  library:

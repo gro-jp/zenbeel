@@ -1,0 +1,17 @@
+[package]
+name = "zenbeel-web-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+zenbeel-core.workspace = true
+maud.workspace = true
+
+[build-dependencies]
+blake3.workspace = true
+
+[lints]
+workspace = true
