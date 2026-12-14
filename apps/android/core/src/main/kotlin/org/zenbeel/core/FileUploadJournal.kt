@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 package org.zenbeel.core
 
-import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -33,29 +32,40 @@ class FileUploadJournal(directory: Path, private val cipher: UploadCipher, priva
     private val directory = directory.toAbsolutePath().normalize()
     private val record = this.directory.resolve("pending.enc")
     private var observedDigest: ByteArray? = null
+    private data class Authenticated(val id: String, val ciphertext: ByteArray, val plaintext: ByteArray)
+    private var authenticated: Authenticated? = null
 
     override suspend fun load(): RetainedUpload? = locked {
         observedDigest = null
+        authenticated = null
         val encrypted = readRecord()
         if (encrypted == null) { syncDirectories(); null }
         else {
             observedDigest = digest(encrypted)
-            val upload = RetainedUpload.decode(cipher.open(encrypted))
+            val plaintext = cipher.open(encrypted)
+            val upload = RetainedUpload.decode(plaintext)
             // Finish publication if the previous process died before syncing the directory.
             durability.syncFile(record)
             syncDirectories()
+            authenticated = Authenticated(upload.request.id, digest(encrypted), digest(plaintext))
             upload
         }
     }
 
     override suspend fun save(upload: RetainedUpload) = locked {
-        val plaintext = upload.encode()
         val existing = readRecord()
         if (existing != null) {
-            require(RetainedUpload.decode(cipher.open(existing)).encode().contentEquals(plaintext)) { "Another upload occupies the journal" }
+            val expected = digest(upload.encode())
+            val encryptedDigest = digest(existing)
+            val cached = authenticated
+            val same = cached != null && cached.id == upload.request.id &&
+                cached.ciphertext.contentEquals(encryptedDigest) && cached.plaintext.contentEquals(expected)
+            if (!same) require(digest(cipher.open(existing)).contentEquals(expected)) { "Another upload occupies the journal" }
             durability.syncFile(record)
             syncDirectories()
+            authenticated = Authenticated(upload.request.id, encryptedDigest, expected)
         } else {
+            val plaintext = upload.encode()
             val encrypted = cipher.seal(plaintext)
             require(encrypted.size <= RetainedUpload.MAX_ENCRYPTED_BYTES)
             val temporary = directory.resolve(".pending-${UUID.randomUUID()}.tmp")
@@ -68,6 +78,7 @@ class FileUploadJournal(directory: Path, private val cipher: UploadCipher, priva
                 // No copy/delete fallback: a partially published record must never look complete.
                 Files.move(temporary, record, ATOMIC_MOVE)
                 syncDirectories()
+                authenticated = Authenticated(upload.request.id, digest(encrypted), digest(plaintext))
             } finally { runCatching { Files.deleteIfExists(temporary) } }
         }
     }
@@ -75,12 +86,19 @@ class FileUploadJournal(directory: Path, private val cipher: UploadCipher, priva
     override suspend fun clear(requestId: String?) = locked {
         val existing = readRecord()
         if (existing != null) {
-            if (requestId != null) require(RetainedUpload.decode(cipher.open(existing)).request.id == requestId) { "Another upload occupies the journal" }
+            if (requestId != null) {
+                val cached = authenticated
+                // A previously authenticated, unchanged ciphertext needs no
+                // second full-size decryption merely to remove the local copy.
+                if (cached != null) require(cached.id == requestId && cached.ciphertext.contentEquals(digest(existing))) { "The retained copy changed" }
+                else require(RetainedUpload.decode(cipher.open(existing)).request.id == requestId) { "Another upload occupies the journal" }
+            }
             else require(observedDigest?.contentEquals(digest(existing)) == true) { "The retained copy changed; recover it before discarding" }
             Files.delete(record)
         }
         syncDirectories()
         observedDigest = null
+        authenticated = null
     }
 
     private fun digest(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
@@ -92,17 +110,13 @@ class FileUploadJournal(directory: Path, private val cipher: UploadCipher, priva
         }
         require(Files.isRegularFile(record, NOFOLLOW_LINKS)) { "The retained copy is not a regular file" }
         return FileChannel.open(record, READ, NOFOLLOW_LINKS).use { channel ->
-            require(channel.size() in 0..RetainedUpload.MAX_ENCRYPTED_BYTES.toLong())
-            val output = ByteArrayOutputStream()
-            val buffer = ByteBuffer.allocate(65536)
-            while (true) {
-                buffer.clear()
-                val count = channel.read(buffer)
-                if (count < 0) break
-                require(output.size() + count <= RetainedUpload.MAX_ENCRYPTED_BYTES)
-                output.write(buffer.array(), 0, count)
-            }
-            output.toByteArray()
+            val length = channel.size()
+            require(length in 0..RetainedUpload.MAX_ENCRYPTED_BYTES.toLong())
+            val bytes = ByteArray(length.toInt())
+            val buffer = ByteBuffer.wrap(bytes)
+            while (buffer.hasRemaining()) require(channel.read(buffer) >= 0) { "The retained copy was truncated" }
+            require(channel.read(ByteBuffer.allocate(1)) == -1) { "The retained copy grew during reading" }
+            bytes
         }
     }
     private fun syncDirectories() {

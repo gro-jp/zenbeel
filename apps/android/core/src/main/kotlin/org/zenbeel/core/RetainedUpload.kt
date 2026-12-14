@@ -20,7 +20,7 @@ class RetainedUpload(workspace: String, destination: String, val request: Upload
         val metadata = Json.encodeToString(Metadata(workspace, destination, request.id, request.name, request.folder, request.size)).toByteArray()
         if (metadata.size > MAX_METADATA) throw ClientException("The retained upload metadata is too large.")
         return ByteBuffer.allocate(12 + metadata.size + request.size).put(MAGIC).putInt(metadata.size)
-            .put(metadata).put(request.persistenceBytes()).array()
+            .put(metadata).also(request::writePersistenceBytes).array()
     }
 
     companion object {

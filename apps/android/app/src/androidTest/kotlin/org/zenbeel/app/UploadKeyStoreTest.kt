@@ -26,9 +26,9 @@ class UploadKeyStoreTest {
             val expected = MessageDigest.getInstance("SHA-256").digest(original.encode())
             val journal = FileUploadJournal(directory.toPath(), EnvelopeUploadCipher(AndroidUploadKeyProtector(alias)))
             journal.save(original)
-            // A retry after publication but before the durability barrier must
-            // validate the existing full-size record without replacing it.
-            journal.save(original)
+            // A new journal instance must also validate an already-published
+            // full-size request without relying on an in-memory fingerprint.
+            FileUploadJournal(directory.toPath(), EnvelopeUploadCipher(AndroidUploadKeyProtector(alias))).save(original)
             val reopened = FileUploadJournal(directory.toPath(), EnvelopeUploadCipher(AndroidUploadKeyProtector(alias)))
             val recovered = reopened.load()!!
             assertEquals(InputRules.MAX_BYTES, recovered.request.size)

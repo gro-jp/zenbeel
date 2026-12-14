@@ -11,13 +11,15 @@ New uploads and changing workspaces stay disabled until the request is confirmed
 
 ## Encryption and durability
 
-Android stores `pending.enc` below `noBackupFilesDir/pending-upload-v1`. Tink creates a fresh XChaCha20-Poly1305 data key per record and wraps it with an AES-256-GCM key held by Android Keystore. iOS stores the record in `Application Support/pending-upload-v1`, excluded from backups and protected with complete file protection. Swift-Sodium encrypts each record with a fresh XChaCha20-Poly1305 data key, wrapped with an independent XChaCha20-Poly1305 master key held in Keychain with `WhenUnlockedThisDeviceOnly` accessibility.
+Android stores `pending.enc` below `noBackupFilesDir/pending-upload-v1`. Each record gets a fresh XChaCha20-Poly1305 data key; Android Keystore wraps it with an AES-256-GCM key. iOS stores the record in `Application Support/pending-upload-v1`, excluded from backups and protected with complete file protection. Swift-Sodium encrypts each record with a fresh XChaCha20-Poly1305 data key, wrapped with an independent XChaCha20-Poly1305 master key held in Keychain with `WhenUnlockedThisDeviceOnly` accessibility.
 
 Metadata and file bytes are encrypted together. No filename, workspace URL or document body is written as plaintext journal metadata. New directories use mode `0700`; records and lock files use `0600`. Keys and ciphertext formats are specific to each platform. Copying app data between devices is not a recovery mechanism.
 
 Publication writes encrypted bytes to a private temporary file, syncs it, renames it atomically and syncs the directory and its parent. Any failed durability step prevents transmission. Recovery authenticates and validates the record, then repeats the durability barriers before enabling Retry. Saving the same record does not replace its ciphertext; another request cannot overwrite an occupied slot. Process and file locks serialize access.
 
-The bounded plaintext format is `ZBUP0001`, a four-byte big-endian metadata length, at most 4096 bytes of UTF-8 JSON metadata, and the original file bytes. Decoding verifies the byte limit, UUIDs, filename, destination, loopback workspace, declared size and absence of trailing content. Encrypted envelopes have a separate version marker. Unsupported versions, corruption, unavailable keys and oversized records fail closed.
+The bounded plaintext format is `ZBUP0001`, a four-byte big-endian metadata length, at most 4096 bytes of UTF-8 JSON metadata, and the original file bytes. Decoding verifies the byte limit, UUIDs, filename, destination, loopback workspace, declared size and absence of trailing content. Envelopes authenticate a separate `ZBUE0001` marker and the wrapped key as associated data for the payload. The wrapped key occupies 60 bytes on Android (AES-GCM nonce, key, tag) and 72 bytes on iOS (XChaCha20-Poly1305 nonce, key, tag). Unsupported versions, corruption, unavailable keys and oversized records fail closed.
+
+Android selects Tink's public Java XChaCha20-Poly1305 AEAD explicitly to bound working buffers at the 25 MiB limit on a 192 MiB app heap. Tink generates nonces and authenticates the payload; Android Keystore wraps each freshly generated 32-byte data key with a distinct purpose context. The app reads the bounded record into one buffer. After authentication, an in-memory SHA-256 fingerprint lets cleanup verify the unchanged ciphertext without decrypting the entire file again. A changed record is retained for recovery.
 
 ## Failure handling
 

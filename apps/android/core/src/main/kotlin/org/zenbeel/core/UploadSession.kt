@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 package org.zenbeel.core
 
+import java.nio.ByteBuffer
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +19,7 @@ class UploadRequest private constructor(rawName: String, bytes: ByteArray, folde
     internal val boundary get() = "Zenbeel-$id"
     internal fun body() = Multipart.file(name, content, folder, boundary)
     internal fun persistenceBytes() = content.copyOf()
+    internal fun writePersistenceBytes(destination: ByteBuffer) { destination.put(content) }
     internal fun matches(item: LibraryItem) = item.kind == "file" && item.name == name &&
         item.parentId?.lowercase() == folder && item.byteSize == size.toLong() && item.trashedAt == null &&
         runCatching { InputRules.id(item.id) }.isSuccess
