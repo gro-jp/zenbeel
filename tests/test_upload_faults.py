@@ -18,13 +18,15 @@ class UploadFaultTests(unittest.TestCase):
     def setUp(self):
         self.calls = []
         calls = self.calls
+        self.get_status = [200]
+        get_status = self.get_status
         class Backend(BaseHTTPRequestHandler):
             def do_POST(self):
                 calls.append((self.path, dict(self.headers), self.rfile.read(int(self.headers['Content-Length']))))
                 self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
                 self.wfile.write(b'{"id":"saved-on-server"}')
             def do_GET(self):
-                self.send_response(200); self.end_headers(); self.wfile.write(b'{"items":[]}')
+                self.send_response(get_status[0]); self.end_headers(); self.wfile.write(b'{"items":[]}')
             def log_message(self, *_): pass
         self.backend = ThreadingHTTPServer(('127.0.0.1', 0), Backend)
         self.worker = threading.Thread(target=self.backend.serve_forever, daemon=True)
@@ -68,6 +70,22 @@ class UploadFaultTests(unittest.TestCase):
             failure.exception.close()
             with urllib.request.urlopen(proxy.address + '/api/v1/items', timeout=5) as response: self.assertEqual(response.status, 200)
             self.assertEqual(len(self.calls), 1)
+
+    def test_connection_requires_a_successful_library_read_through_the_proxy(self):
+        with faults.UploadFaultServer(self.address) as proxy:
+            self.assertFalse(proxy.library_connected.is_set())
+            with urllib.request.urlopen(proxy.address + '/api/v1/session', timeout=5): pass
+            self.assertFalse(proxy.library_connected.is_set(), 'A session request is not a loaded library')
+            self.get_status[0] = 503
+            with self.assertRaises(urllib.error.HTTPError) as failure:
+                urllib.request.urlopen(proxy.address + '/api/v1/items', timeout=5)
+            failure.exception.close()
+            self.assertFalse(proxy.library_connected.is_set(), 'A failed read cannot confirm the workspace')
+            self.get_status[0] = 200
+            with urllib.request.urlopen(proxy.address + '/api/v1/items?q=connected', timeout=5): pass
+            self.assertTrue(proxy.library_connected.is_set())
+            self.assertEqual(proxy.uploads, [], 'Connection setup must not send a file')
+            self.assertFalse(proxy.injected, 'Connection setup must leave the upload fault armed')
 
     def test_test_proxy_rejects_nonlocal_targets(self):
         for address in ['https://example.org', 'http://192.168.1.1', 'http://localhost:7143/path', 'http://user:secret@localhost:7143']:

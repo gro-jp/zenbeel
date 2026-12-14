@@ -27,6 +27,7 @@ class UploadFaultServer:
         self.uploads = []
         self.injected = False
         self.lock = threading.Lock()
+        self.library_connected = threading.Event()
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -68,6 +69,8 @@ class UploadFaultServer:
                 with response:
                     result = response.read(); status = response.status
                     content_type = response.headers.get('Content-Type', 'application/json')
+                if self.command == 'GET' and path == '/api/v1/items' and status == 200:
+                    owner.library_connected.set()
                 lost = False
                 if self.command == 'POST' and path == '/api/v1/files':
                     receipt = json.loads(result) if status == 200 else None
