@@ -121,6 +121,21 @@ class FileUploadJournalTest {
         Files.list(root).use { paths -> assertTrue(paths.noneMatch { it.fileName.toString().endsWith(".tmp") }) }
     }
 
+    @Test fun cleanupCannotRemoveAChangedRecordEvenWhenItsIdentityWasReused() = runBlocking {
+        val root = root(); val source = upload(); val journal = FileUploadJournal(root, cipher())
+        journal.save(source)
+        assertEquals(source.request.id, journal.load()!!.request.id)
+        val changed = RetainedUpload(source.workspace, source.destination,
+            UploadRequest.restore(source.request.name, "different content".toByteArray(), source.request.folder, source.request.id))
+        val replacement = cipher().seal(changed.encode())
+        Files.write(root.resolve("pending.enc"), replacement)
+        assertThrows(Exception::class.java) { runBlocking { journal.clear(source.request.id) } }
+        assertArrayEquals(replacement, Files.readAllBytes(root.resolve("pending.enc")))
+        assertArrayEquals(changed.encode(), journal.load()!!.encode())
+        journal.clear(changed.request.id)
+        assertNull(journal.load())
+    }
+
     @Test fun concurrentWritersNeverReplaceEachOther() = runBlocking {
         val root = root(); val first = upload(); val second = upload()
         val results = coroutineScope {
