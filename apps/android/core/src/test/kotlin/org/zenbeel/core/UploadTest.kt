@@ -51,7 +51,7 @@ class UploadTest {
         val api = client(transport)
         val source = byteArrayOf(0, 1, 2, 3, 4)
         val draft = UploadRequest(uploadName, source, uploadFolder)
-        val session = UploadSession()
+        val session = UploadSession(RecoveryJournal())
         assertFalse(session.submit(api, draft, "Receipts"))
         assertEquals(UploadPhase.FAILED, session.state.value.phase)
         assertTrue(session.hasPending)
@@ -76,7 +76,7 @@ class UploadTest {
     @Test fun duplicateTapsCannotReplaceAnActiveOrFailedUploadOrItsWorkspace() = runBlocking {
         val transport = UploadTransport(null)
         transport.blocked = CompletableDeferred()
-        val session = UploadSession()
+        val session = UploadSession(RecoveryJournal())
         val first = launch { session.submit(client(transport), request(), "Receipts") }
         transport.entered.await()
         assertEquals(UploadPhase.UPLOADING, session.state.value.phase)
@@ -98,7 +98,7 @@ class UploadTest {
         val transport = UploadTransport()
         transport.telemetryFails = true
         val api = client(transport)
-        val session = UploadSession()
+        val session = UploadSession(RecoveryJournal())
         assertTrue(session.submit(api, request()))
         try { api.library(); fail("refresh must fail") } catch (_: ClientException) { }
         assertEquals(UploadPhase.SAVED, session.state.value.phase)
@@ -112,7 +112,7 @@ class UploadTest {
     @Test fun unsupportedServersCannotReceiveUploadsAndRetryRechecksAfterUpgrade() = runBlocking {
         val transport = UploadTransport()
         transport.capable = false
-        val session = UploadSession()
+        val session = UploadSession(RecoveryJournal())
         assertFalse(session.submit(client(transport), request()))
         assertTrue(transport.uploads.isEmpty())
         assertTrue(session.state.value.message!!.contains("v0.0.4"))
@@ -123,7 +123,7 @@ class UploadTest {
 
     @Test fun malformedSuccessResponsesStayPendingUntilAReceiptIsVerified() = runBlocking {
         val transport = UploadTransport(HttpResult(200, "{}".toByteArray()), uploadReceipt)
-        val session = UploadSession()
+        val session = UploadSession(RecoveryJournal())
         assertFalse(session.submit(client(transport), request()))
         assertTrue(session.hasPending)
         assertTrue(session.retry())

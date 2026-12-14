@@ -65,7 +65,7 @@ private actor UploadTransport: HTTPTransport {
         let api = try client(transport)
         var source = Data([0, 1, 2, 3, 4])
         let draft = try UploadRequest(name: uploadName, bytes: source, folder: uploadFolder)
-        let session = UploadSession()
+        let session = UploadSession(journal: RecoveryJournal())
         #expect(await session.submit(client: api, request: draft, destination: "Receipts") == false)
         #expect(session.state.phase == .failed)
         #expect(session.hasPending)
@@ -93,7 +93,7 @@ private actor UploadTransport: HTTPTransport {
         await transport.configure(block: true)
         let api = try client(transport)
         let draft = try request()
-        let session = UploadSession()
+        let session = UploadSession(journal: RecoveryJournal())
         let first = Task { await session.submit(client: api, request: draft, destination: "Receipts") }
         await transport.waitForUpload()
         #expect(session.state.phase == .uploading)
@@ -114,7 +114,7 @@ private actor UploadTransport: HTTPTransport {
         let transport = UploadTransport()
         await transport.configure(telemetryFails: true)
         let api = try client(transport)
-        let session = UploadSession()
+        let session = UploadSession(journal: RecoveryJournal())
         #expect(await session.submit(client: api, request: try request()))
         await #expect(throws: ClientError.self) { try await api.library() }
         #expect(session.state.phase == .saved)
@@ -126,7 +126,7 @@ private actor UploadTransport: HTTPTransport {
     @Test func unsupportedServersCannotReceiveUploadsAndRetryRechecksAfterUpgrade() async throws {
         let transport = UploadTransport()
         await transport.configure(capable: false)
-        let session = UploadSession()
+        let session = UploadSession(journal: RecoveryJournal())
         #expect(await session.submit(client: try client(transport), request: try request()) == false)
         #expect(await transport.uploads.isEmpty)
         #expect(session.state.message?.contains("v0.0.4") == true)
@@ -136,7 +136,7 @@ private actor UploadTransport: HTTPTransport {
 
     @Test func malformedSuccessResponsesStayPendingUntilAReceiptIsVerified() async throws {
         let transport = UploadTransport([HTTPResult(status: 200, data: Data("{}".utf8)), uploadReceipt])
-        let session = UploadSession()
+        let session = UploadSession(journal: RecoveryJournal())
         #expect(await session.submit(client: try client(transport), request: try request()) == false)
         #expect(session.hasPending); #expect(await session.retry())
         let requests = await transport.uploads

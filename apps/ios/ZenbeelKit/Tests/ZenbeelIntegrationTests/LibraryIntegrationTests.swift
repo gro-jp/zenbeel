@@ -3,6 +3,13 @@ import Foundation
 import Testing
 @testable import ZenbeelKit
 
+private actor IntegrationJournal: UploadJournal {
+    private var bytes: Data?
+    func load() async throws -> RetainedUpload? { try bytes.map(RetainedUpload.decode) }
+    func save(_ upload: RetainedUpload) async throws { bytes = try upload.encode() }
+    func clear(requestID: String?) async throws { bytes = nil }
+}
+
 private actor LostUploadTransport: HTTPTransport {
     private let network = SessionTransport()
     private var lost = false
@@ -27,7 +34,7 @@ private actor LostUploadTransport: HTTPTransport {
         let folder = try #require(try await client.library().folders.first { $0.name == prefix })
         let bytes = Data([0, 255, 10, 42, 99])
         let request = try UploadRequest(name: prefix + ".bin", bytes: bytes, folder: folder.id)
-        let session = UploadSession()
+        let session = UploadSession(journal: IntegrationJournal())
         #expect(await session.submit(client: client, request: request, destination: folder.name) == false)
         #expect(session.hasPending)
         let saved = try #require(try await client.library(folder: folder.id).items.first { $0.name == request.name })
