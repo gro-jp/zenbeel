@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 package org.zenbeel.app
 
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
@@ -16,8 +17,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -76,23 +79,41 @@ import org.zenbeel.core.ScanSession
             Text("Scan a document", style = MaterialTheme.typography.titleLarge)
             Text("${pages.size} / ${ScanSession.MAX_PAGES} pages", Modifier.testTag("scan_page_count"))
         }
-        Text("Keep each page flat. Tap a thumbnail to review or remove it.", Modifier.padding(horizontal = 16.dp))
+        Text("Keep each page flat. Tap a thumbnail to review, rotate, reorder or remove it.", Modifier.padding(horizontal = 16.dp))
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp)) {
             AndroidView(factory = { preview }, modifier = Modifier.fillMaxSize())
-            if (reviewed != null) Image(reviewed.value.preview.asImageBitmap(), "Page ${pages.indexOf(reviewed) + 1}",
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("reviewed_scan_page"), contentScale = ContentScale.Fit)
+            if (reviewed != null) ScanPagePreview(reviewed.value.preview, reviewed.quarterTurns, "Page ${pages.indexOf(reviewed) + 1}",
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("reviewed_scan_page"))
         }
-        if (reviewed != null) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton({ reviewId = null; onActivity("scan_camera") }, enabled = !session.busy) { Text("Back to camera") }
-            TextButton({
-                if (session.remove(reviewed.id)) { reviewId = null; error = null; revision++; onActivity("scan_remove") }
-            }, enabled = !session.busy, modifier = Modifier.testTag("remove_scan_page_${reviewed.id}")) { Text("Remove page ${pages.indexOf(reviewed) + 1}") }
+        if (reviewed != null) {
+            val position = pages.indexOf(reviewed)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Page ${position + 1} of ${pages.size}", Modifier.testTag("scan_review_position"))
+                Text("Rotation ${reviewed.quarterTurns * 90}°", Modifier.testTag("scan_page_rotation"))
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                TextButton({
+                    if (session.rotateClockwise(reviewed.id)) { revision++; onActivity("scan_rotate") }
+                }, enabled = !session.busy, modifier = Modifier.testTag("rotate_scan_page")) { Text("Rotate 90°") }
+                TextButton({
+                    if (session.moveEarlier(reviewed.id)) { revision++; onActivity("scan_move_earlier") }
+                }, enabled = !session.busy && position > 0, modifier = Modifier.testTag("move_scan_earlier")) { Text("Earlier") }
+                TextButton({
+                    if (session.moveLater(reviewed.id)) { revision++; onActivity("scan_move_later") }
+                }, enabled = !session.busy && position < pages.lastIndex, modifier = Modifier.testTag("move_scan_later")) { Text("Later") }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton({ reviewId = null; onActivity("scan_camera") }, enabled = !session.busy) { Text("Back to camera") }
+                TextButton({
+                    if (session.remove(reviewed.id)) { reviewId = null; error = null; revision++; onActivity("scan_remove") }
+                }, enabled = !session.busy, modifier = Modifier.testTag("remove_scan_page_${reviewed.id}")) { Text("Remove page ${position + 1}") }
+            }
         }
         if (pages.isNotEmpty()) LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(pages, key = { _, page -> page.id }) { index, page ->
                 OutlinedButton({ reviewId = page.id; onActivity("scan_review") }, enabled = !session.busy,
                     modifier = Modifier.testTag("review_scan_page_${page.id}"), contentPadding = PaddingValues(6.dp)) {
-                    Image(page.value.preview.asImageBitmap(), null, Modifier.size(40.dp, 50.dp), contentScale = ContentScale.Fit)
+                    ScanPagePreview(page.value.preview, page.quarterTurns, null, Modifier.size(40.dp, 50.dp))
                     Text("${index + 1}", Modifier.padding(start = 4.dp))
                 }
             }
@@ -135,10 +156,11 @@ import org.zenbeel.core.ScanSession
             }
             Button({
                 session.beginSave()?.let { borrowed ->
+                    val rotations = session.pages.map { it.quarterTurns }
                     revision++; saving = true; error = null; onActivity("scan_save")
                     scope.launch {
                         try {
-                            val pdf = withContext(Dispatchers.Default) { ScanPdf.make(borrowed.map { it.image }) }
+                            val pdf = withContext(Dispatchers.Default) { ScanPdf.make(borrowed.map { it.image }, rotations) }
                             val deliver = session.finishSave(true)
                             if (live && deliver) onScan(pdf)
                         } catch (cancelled: CancellationException) { throw cancelled }
@@ -148,5 +170,14 @@ import org.zenbeel.core.ScanSession
                 }
             }, enabled = session.canSave, modifier = Modifier.weight(1f).testTag("save_scan")) { Text(if (saving) "Saving…" else "Save PDF") }
         }
+    }
+}
+
+@Composable private fun ScanPagePreview(bitmap: Bitmap, quarterTurns: Int, description: String?, modifier: Modifier) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val sideways = quarterTurns % 2 == 1
+        Image(bitmap.asImageBitmap(), description,
+            Modifier.requiredSize(if (sideways) maxHeight else maxWidth, if (sideways) maxWidth else maxHeight)
+                .graphicsLayer { rotationZ = quarterTurns * 90f }, contentScale = ContentScale.Fit)
     }
 }

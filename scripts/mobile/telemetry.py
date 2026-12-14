@@ -55,11 +55,13 @@ def inspect():
 
 required_actions = {('mobile.screen', 'scanner')} | {('mobile.action', action) for action in (
     'scan_capture', 'scan_page_added', 'scan_review', 'scan_remove', 'scan_save', 'scan_cancel',
+    'scan_rotate', 'scan_move_earlier', 'scan_move_later',
 )} if platform == 'android' else set()
 required_actions |= {('mobile.action', action) for action in (
     'upload_start', 'upload_retry', 'upload_failed', 'upload_saved', 'upload_discard', 'upload_dismiss',
+    'upload_review_save', 'upload_review_cancel', 'upload_destination', 'clear_name',
 )}
-if platform == 'ios': required_actions.add(('mobile.action', 'clear_name'))
+required_actions.add(('mobile.screen', 'upload_review'))
 
 for _ in range(90):
     linked, events, actions, sessions, logs, metrics = inspect()

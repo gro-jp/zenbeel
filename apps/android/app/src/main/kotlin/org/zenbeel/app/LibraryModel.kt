@@ -21,12 +21,17 @@ import org.zenbeel.core.LibraryItem
 import org.zenbeel.core.UploadPhase
 import org.zenbeel.core.UploadRequest
 import org.zenbeel.core.UploadSession
+import org.zenbeel.core.UploadDraft
 
 class LibraryModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("workspace", 0)
     var address by mutableStateOf(preferences.getString("url", "http://127.0.0.1:7140")!!)
     private var client = LibraryClient(address)
     val uploads = UploadSession()
+    var draft by mutableStateOf<UploadDraft?>(null)
+        private set
+    private var draftClient: LibraryClient? = null
+    val hasUnconfirmedWork get() = uploads.hasPending || draft != null
     var library by mutableStateOf<Library?>(null)
     var error by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
@@ -41,7 +46,7 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
         if (destination != "settings") refresh()
     }
     fun connect() {
-        if (busy || uploads.hasPending) return
+        if (busy || hasUnconfirmedWork) return
         try {
             client = LibraryClient(address)
             preferences.edit { putString("url", address) }
@@ -61,16 +66,15 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
     }
     fun createFolder(name: String) = perform { it.createFolder(name) }
     fun upload(name: String, bytes: ByteArray): Boolean {
-        if (busy || uploads.hasPending) return false
+        if (busy || hasUnconfirmedWork) return false
         val request = try { UploadRequest(name, bytes, folder) }
         catch (failure: Exception) { error = failure.message; return false }
         val destination = library?.parent?.name ?: "All files"
         performUpload { uploads.submit(it, request, destination) }
         return true
     }
-    private fun performUpload(operation: suspend (LibraryClient) -> Boolean) {
+    private fun performUpload(api: LibraryClient = client, operation: suspend (LibraryClient) -> Boolean) {
         if (busy) return
-        val api = client
         busy = true; error = null
         viewModelScope.launch {
             try {
@@ -93,39 +97,73 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
     fun dismissUpload() {
         if (uploads.dismiss()) activity("upload_dismiss")
     }
+    private fun retainDraft(api: LibraryClient, name: String, bytes: ByteArray, destination: String?, folders: List<LibraryItem>) {
+        val reviewed = UploadDraft(name, bytes, destination, folders)
+        draftClient = api; draft = reviewed
+        viewModelScope.launch { api.activity("upload_review", screen = true) }
+    }
+    fun reviewUpload(name: String, bytes: ByteArray) {
+        if (busy || hasUnconfirmedWork) return
+        error = null
+        try { retainDraft(client, name, bytes, folder, library?.folders ?: emptyList()) }
+        catch (failure: Exception) { error = failure.message }
+    }
+    fun saveUploadReview(name: String, destination: String?) {
+        if (busy || uploads.hasPending) return
+        val reviewed = draft ?: return
+        val api = draftClient ?: return
+        activity("upload_review_save")
+        try {
+            val request = reviewed.request(name, destination)
+            val label = reviewed.destination(destination)
+            draft = null; draftClient = null
+            performUpload(api) { uploads.submit(it, request, label) }
+        } catch (failure: Exception) { error = failure.message }
+    }
+    fun cancelUploadReview() {
+        if (busy || draft == null) return
+        draft = null; draftClient = null; error = null
+        activity("upload_review_cancel"); activity(section, screen = true)
+    }
     fun rename(item: LibraryItem, name: String) = perform { it.rename(item.id, name) }
     fun move(item: LibraryItem, destination: String?) = perform { it.move(item.id, destination) }
     fun trash(item: LibraryItem) = perform { it.trash(item.id) }
     fun restore(item: LibraryItem) = perform { it.restore(item.id) }
     fun open(item: LibraryItem) { activity("open_item"); folder = item.id; search = ""; refresh() }
     fun importFile(uri: Uri) {
-        if (busy || uploads.hasPending) return
+        if (busy || hasUnconfirmedWork) return
         val resolver = getApplication<Application>().contentResolver
         val destination = folder
-        val label = library?.parent?.name ?: "All files"
-        performUpload { api ->
-            val (name, bytes) = withContext(Dispatchers.IO) {
-                var name = "Import-${System.currentTimeMillis()}.bin"
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { name = cursor.getString(it) }
-                        cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !cursor.isNull(it) }?.let {
-                            require(cursor.getLong(it) <= InputRules.MAX_BYTES) { "Files must be 25 MiB or smaller." }
+        val folders = library?.folders ?: emptyList()
+        val api = client
+        busy = true; error = null
+        viewModelScope.launch {
+            try {
+                val (name, bytes) = withContext(Dispatchers.IO) {
+                    var name = "Import-${System.currentTimeMillis()}.bin"
+                    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { name = cursor.getString(it) ?: name }
+                            cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !cursor.isNull(it) }?.let {
+                                require(cursor.getLong(it) <= InputRules.MAX_BYTES) { "Files must be 25 MiB or smaller." }
+                            }
                         }
                     }
-                }
-                val bytes = requireNotNull(resolver.openInputStream(uri)).use { stream ->
-                    val output = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    while (true) {
-                        val length = stream.read(buffer); if (length < 0) break
-                        InputRules.size(output.size() + length); output.write(buffer, 0, length)
+                    val bytes = requireNotNull(resolver.openInputStream(uri)).use { stream ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val length = stream.read(buffer); if (length < 0) break
+                            InputRules.size(output.size() + length); output.write(buffer, 0, length)
+                        }
+                        output.toByteArray()
                     }
-                    output.toByteArray()
+                    name to bytes
                 }
-                name to bytes
-            }
-            uploads.submit(api, UploadRequest(name, bytes, destination), label)
+                retainDraft(api, name, bytes, destination, folders)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { error = failure.message ?: "This file could not be opened." }
+            finally { busy = false }
         }
     }
     fun download(item: LibraryItem) {

@@ -207,7 +207,11 @@ class NativeLibraryTests(unittest.TestCase):
     def test_native_import_preserves_original_bytes(self):
         self.tap('library_tab')
         marker = uuid.uuid4().hex[:10]
-        previous = {item['id'] for item in self.items('Photo-' if PLATFORM == 'ios' else 'AppiumImport-')}
+        source_query = 'Photo-' if PLATFORM == 'ios' else 'AppiumImport-'
+        previous = {item['id'] for item in self.items(source_query)}
+        folder_name = 'Destination-' + marker
+        self.tap('new_folder'); self.fill('name_input', folder_name); self.tap('save_name')
+        folder = self.wait.until(lambda _: next((item for item in self.items(folder_name) if item['kind'] == 'folder'), False))
         if PLATFORM == 'android':
             name = 'AppiumImport-' + marker + '.txt'
             original = ('Native document import ' + marker + '\n日本語\n').encode()
@@ -222,24 +226,38 @@ class NativeLibraryTests(unittest.TestCase):
             # Appium pushFile helper passes literal quotes to its media scanner.
             scan = subprocess.run([adb, '-s', device, 'shell', 'am', 'broadcast', '-n', 'io.appium.settings/.receivers.MediaScannerReceiver', '-a', 'io.appium.settings.scan_media', '--es', 'path', target, '--receiver-foreground'], check=True, capture_output=True, text=True, timeout=15)
             self.assertIn('result=-1', scan.stdout, 'The native file fixture was not indexed')
-            self.tap('import_file')
-            self.tap_locator(AppiumBy.ACCESSIBILITY_ID, 'Show roots')
-            self.tap_locator(AppiumBy.ANDROID_PREDICATE, 'resourceId == "android:id/title" AND text == "Downloads"')
-            self.tap_locator(AppiumBy.ANDROID_PREDICATE, 'text == "' + name + '"')
-            query = name
+            def select_source():
+                self.tap('import_file')
+                self.tap_locator(AppiumBy.ACCESSIBILITY_ID, 'Show roots')
+                self.tap_locator(AppiumBy.ANDROID_PREDICATE, 'resourceId == "android:id/title" AND text == "Downloads"')
+                self.tap_locator(AppiumBy.ANDROID_PREDICATE, 'text == "' + name + '"')
         else:
             original = self.photo_bytes
-            # The horizontal action strip extends beyond a phone's viewport.
-            anchor = self.element('new_note').rect
-            self.driver.execute_script('mobile: dragFromToForDuration', {'duration': 0.5, 'fromX': self.driver.get_window_size()['width'] - 30, 'fromY': anchor['y'] + anchor['height'] / 2, 'toX': 30, 'toY': anchor['y'] + anchor['height'] / 2})
-            self.tap('import_photo')
-            # Photos recycles grid cells while thumbnails load. Resolve and tap
-            # within the same bounded wait, including stale-element recovery.
-            self.tap_locator(AppiumBy.IOS_PREDICATE, 'type == "XCUIElementTypeImage" AND label BEGINSWITH "Photo,"')
-            query = 'Photo-'
-        def imported(_):
-            return next((item for item in self.items(query) if item['id'] not in previous), False)
-        item = self.wait.until(imported)
+            def select_source():
+                # The horizontal action strip extends beyond a phone's viewport.
+                anchor = self.element('new_note').rect
+                self.driver.execute_script('mobile: dragFromToForDuration', {'duration': 0.5, 'fromX': self.driver.get_window_size()['width'] - 30, 'fromY': anchor['y'] + anchor['height'] / 2, 'toX': 30, 'toY': anchor['y'] + anchor['height'] / 2})
+                self.tap('import_photo')
+                # Resolve recycled photo cells inside the bounded tap wait.
+                self.tap_locator(AppiumBy.IOS_PREDICATE, 'type == "XCUIElementTypeImage" AND label BEGINSWITH "Photo,"')
+        select_source()
+        self.element('upload_review')
+        self.tap('cancel_upload_review')
+        self.wait.until(lambda _: not self.has_element('upload_review'))
+        self.assertEqual(previous, {item['id'] for item in self.items(source_query)}, 'Cancelling review must not upload the source')
+        select_source()
+        self.element('upload_review')
+        self.fill('review_name', 'invalid/name'); self.tap('save_upload_review')
+        self.assertIn('slashes', self.element('review_error').text)
+        self.assertEqual(previous, {item['id'] for item in self.items(source_query)}, 'Invalid metadata must not upload the source')
+        reviewed = 'Reviewed-' + marker + ('.png' if PLATFORM == 'ios' else '.txt')
+        self.fill('review_name', reviewed)
+        self.tap('review_destination'); self.tap('review_folder_' + folder['id'])
+        self.tap('save_upload_review'); self.upload_status('Saved')
+        item = self.wait.until(lambda _: next(iter(self.items(reviewed)), False))
+        self.assertEqual(len(self.items(reviewed)), 1)
+        self.assertEqual(item['name'], reviewed)
+        self.assertEqual(item['parent_id'], folder['id'])
         with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/files/' + item['id'] + '/download', timeout=5) as response:
             downloaded = response.read()
         self.assertEqual(downloaded, original)
@@ -269,13 +287,30 @@ class NativeLibraryTests(unittest.TestCase):
         for count in range(1, 4): capture(count)
         self.tap('review_scan_page_2')
         self.assertTrue(self.element('reviewed_scan_page').is_displayed())
-        self.tap('remove_scan_page_2')
+        self.tap('rotate_scan_page')
+        self.assertEqual(self.element('scan_page_rotation').text, 'Rotation 90°')
+        self.tap('move_scan_earlier')
+        self.assertEqual(self.element('scan_review_position').text, 'Page 1 of 3')
+        self.assertFalse(self.element('move_scan_earlier').is_enabled())
+        self.tap('move_scan_later')
+        self.assertEqual(self.element('scan_review_position').text, 'Page 2 of 3')
+        self.tap('move_scan_earlier')
+        self.tap('review_scan_page_3'); self.tap('remove_scan_page_3')
         self.wait.until(lambda _: self.element('scan_page_count').text == '2 / 5 pages')
+        self.tap('review_scan_page_2')
+        self.assertEqual(self.element('scan_page_rotation').text, 'Rotation 90°')
+        self.assertEqual(self.element('scan_review_position').text, 'Page 1 of 2')
         self.assertEqual(previous, {item['id'] for item in self.items('Scan-')}, 'Capture must remain local until Save PDF')
         self.tap('save_scan')
+        self.element('upload_review')
+        self.assertEqual(previous, {item['id'] for item in self.items('Scan-')}, 'Building the PDF must not upload before metadata confirmation')
+        reviewed = 'Scan-Appium-' + uuid.uuid4().hex[:10] + '.pdf'
+        self.fill('review_name', reviewed)
+        self.tap('save_upload_review'); self.upload_status('Saved')
         def scanned(_):
             return next((item for item in self.items('Scan-') if item['id'] not in previous), False)
         item = self.wait.until(scanned)
+        self.assertEqual(item['name'], reviewed)
         with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/files/' + item['id'] + '/download', timeout=5) as response:
             pdf = response.read()
         self.assertTrue(pdf.startswith(b'%PDF-'))

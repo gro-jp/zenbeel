@@ -8,7 +8,7 @@ import android.database.MatrixCursor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.core.net.toUri
@@ -50,18 +50,26 @@ data class SharePayload(val name: String, val bytes: ByteArray, val mime: String
     }
 }
 object ScanPdf {
-    fun make(images: List<Bitmap>): ByteArray {
+    fun make(images: List<Bitmap>, quarterTurns: List<Int> = List(images.size) { 0 }): ByteArray {
         require(images.size in 1..ScanSession.MAX_PAGES) { "Scan between one and five pages." }
+        require(quarterTurns.size == images.size && quarterTurns.all { it in 0..3 }) { "Each page needs a valid quarter-turn rotation." }
         require(images.all { !it.isRecycled && maxOf(it.width, it.height) <= ScanSession.MAX_IMAGE_EDGE }) { "A scan image is too large." }
         val output = BoundedOutput(InputRules.MAX_BYTES)
         val pdf = PdfDocument()
         try {
             images.forEachIndexed { index, image ->
                 val page = pdf.startPage(PdfDocument.PageInfo.Builder(612, 792, index + 1).create())
-                val scale = minOf(572f / image.width, 752f / image.height)
-                val width = (image.width * scale).toInt(); val height = (image.height * scale).toInt()
+                val turns = quarterTurns[index]
+                val rotatedWidth = if (turns % 2 == 0) image.width else image.height
+                val rotatedHeight = if (turns % 2 == 0) image.height else image.width
+                val scale = minOf(572f / rotatedWidth, 752f / rotatedHeight)
+                val width = image.width * scale; val height = image.height * scale
                 page.canvas.drawColor(android.graphics.Color.WHITE)
-                page.canvas.drawBitmap(image, null, Rect((612 - width) / 2, (792 - height) / 2, (612 + width) / 2, (792 + height) / 2), null)
+                page.canvas.save()
+                page.canvas.translate(306f, 396f)
+                page.canvas.rotate(turns * 90f)
+                page.canvas.drawBitmap(image, null, RectF(-width / 2, -height / 2, width / 2, height / 2), null)
+                page.canvas.restore()
                 pdf.finishPage(page)
             }
             pdf.writeTo(output)

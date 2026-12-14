@@ -12,6 +12,67 @@ class ScanSessionTest {
         assertTrue(session.completeCapture(page))
     }
 
+    @Test fun rotationUsesQuarterTurnsAndPreservesPageIdentityAndPixels() {
+        val session = session()
+        val image = Page("original")
+        capture(session, image)
+        val original = session.pages.single()
+        assertEquals(0, original.quarterTurns)
+        for (turn in 1..4) {
+            assertTrue(session.rotateClockwise(original.id))
+            val rotated = session.pages.single()
+            assertEquals(turn % 4, rotated.quarterTurns)
+            assertEquals(original.id, rotated.id)
+            assertSame(image, rotated.value)
+            assertEquals(0, original.quarterTurns)
+            assertEquals(0, image.releases)
+        }
+        assertFalse(session.rotateClockwise(Long.MAX_VALUE))
+        session.close()
+        assertEquals(1, image.releases)
+    }
+
+    @Test fun movingPagesKeepsStableIdentitiesRotationsAndTheExportOrder() {
+        val session = session()
+        val images = listOf(Page("first"), Page("second"), Page("third"))
+        images.forEach { capture(session, it) }
+        val original = session.pages
+        assertFalse(session.moveEarlier(original.first().id))
+        assertFalse(session.moveLater(original.last().id))
+        assertTrue(session.rotateClockwise(original[2].id))
+        assertTrue(session.moveEarlier(original[2].id))
+        assertTrue(session.moveEarlier(original[2].id))
+        assertEquals(listOf("third", "first", "second"), session.pages.map { it.value.name })
+        assertEquals(1, session.pages.first().quarterTurns)
+        assertTrue(session.moveLater(original[2].id))
+        assertEquals(listOf(original[0].id, original[2].id, original[1].id), session.pages.map { it.id })
+        assertEquals(listOf("first", "third", "second"), session.beginSave()!!.map { it.name })
+        assertEquals(listOf(0, 0, 0), images.map { it.releases })
+        assertTrue(session.finishSave(true))
+        assertEquals(listOf(1, 1, 1), images.map { it.releases })
+    }
+
+    @Test fun editsCannotMutateCapturingSavingOrClosedSessions() {
+        val session = session()
+        assertFalse(session.rotateClockwise(1))
+        assertFalse(session.moveEarlier(1))
+        assertFalse(session.moveLater(1))
+        val images = listOf(Page("first"), Page("second"))
+        images.forEach { capture(session, it) }
+        val first = session.pages.first().id
+        val second = session.pages.last().id
+        fun rejectEdits() {
+            assertFalse(session.rotateClockwise(first))
+            assertFalse(session.moveLater(first))
+            assertFalse(session.moveEarlier(second))
+        }
+        assertTrue(session.beginCapture()); rejectEdits(); session.failCapture()
+        assertNotNull(session.beginSave()); rejectEdits()
+        session.close(); rejectEdits()
+        assertFalse(session.finishSave(false)); rejectEdits()
+        assertEquals(listOf(1, 1), images.map { it.releases })
+    }
+
     @Test fun reviewPreservesOrderAndRemovalReleasesOnlyItsPage() {
         val session = session()
         val pages = listOf(Page("first"), Page("remove"), Page("last"))

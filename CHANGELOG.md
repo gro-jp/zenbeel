@@ -6,6 +6,16 @@ version compatibility.
 
 ## Unreleased
 
+## v0.0.6 — 2026-12-14
+
+### Added
+
+- Native upload review for imports, photos and completed scans: edit the filename, choose an existing folder and explicitly Save or Cancel.
+- Immutable in-memory draft bytes and workspace-bound destinations, with invalid metadata corrected before creating an upload request.
+- Android scan rotation in 90-degree steps and page reordering, preserving page identity through preview, removal and PDF export.
+- Test-first draft and scan editing coverage, rendered PDF pixel checks, real-picker Appium acceptance and scanner editing through Maestro and Appium.
+- Required OpenTelemetry events for upload review and Android scan editing.
+
 ## v0.0.5 — 2026-12-14
 
 ### Added

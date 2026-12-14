@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		594CB6EA59DB85A8B6BE9B9D /* UploadReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6BAEB434F4CAB7E8581D71B /* UploadReviewView.swift */; };
 		5BFB3A35E588621A8CD8A7DD /* UploadStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16D4A031A9F7221356EA2179 /* UploadStatusView.swift */; };
 		712743AE2796D2F16EA6786D /* ImportExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB5878F5D86200055D31DDEB /* ImportExport.swift */; };
 		73D371ECBC82F51DE54C74C6 /* ZenbeelApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E18D1CD2E9462F059AC0FBD /* ZenbeelApp.swift */; };
@@ -44,6 +45,7 @@
 		7367BF04F9A438E705C6D973 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		89B0F9056CEF25C165218164 /* Zenbeel.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Zenbeel.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8E7F85CC346A49B625BDB0C1 /* LibraryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryUITests.swift; sourceTree = "<group>"; };
+		A6BAEB434F4CAB7E8581D71B /* UploadReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UploadReviewView.swift; sourceTree = "<group>"; };
 		B5EF891714F8ED5BFCDD1EF8 /* ZenbeelUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ZenbeelUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E29EB4417EB99396091EBE2B /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		FB5878F5D86200055D31DDEB /* ImportExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportExport.swift; sourceTree = "<group>"; };
@@ -95,6 +97,7 @@
 				FB5878F5D86200055D31DDEB /* ImportExport.swift */,
 				7367BF04F9A438E705C6D973 /* Info.plist */,
 				E29EB4417EB99396091EBE2B /* LibraryView.swift */,
+				A6BAEB434F4CAB7E8581D71B /* UploadReviewView.swift */,
 				16D4A031A9F7221356EA2179 /* UploadStatusView.swift */,
 				4E18D1CD2E9462F059AC0FBD /* ZenbeelApp.swift */,
 			);
@@ -241,6 +244,7 @@
 			files = (
 				712743AE2796D2F16EA6786D /* ImportExport.swift in Sources */,
 				96CA814158E69005EB1FF383 /* LibraryView.swift in Sources */,
+				594CB6EA59DB85A8B6BE9B9D /* UploadReviewView.swift in Sources */,
 				5BFB3A35E588621A8CD8A7DD /* UploadStatusView.swift in Sources */,
 				73D371ECBC82F51DE54C74C6 /* ZenbeelApp.swift in Sources */,
 			);
@@ -346,7 +350,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -361,7 +365,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.0.5;
+				MARKETING_VERSION = 0.0.6;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -408,7 +412,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -429,7 +433,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.0.5;
+				MARKETING_VERSION = 0.0.6;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

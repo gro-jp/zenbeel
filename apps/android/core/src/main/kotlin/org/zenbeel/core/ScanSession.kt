@@ -9,7 +9,7 @@ class ScanSession<T>(private val sizeOf: (T) -> Long, private val release: (T) -
         const val MAX_PREVIEW_EDGE = 640
         const val MAX_PAGE_BYTES = 4L * (MAX_IMAGE_EDGE * MAX_IMAGE_EDGE + MAX_PREVIEW_EDGE * MAX_PREVIEW_EDGE)
     }
-    data class Page<T>(val id: Long, val value: T)
+    data class Page<T>(val id: Long, val value: T, val quarterTurns: Int = 0)
     private val entries = mutableListOf<Page<T>>()
     private var nextId = 1L
     private var closed = false
@@ -38,6 +38,28 @@ class ScanSession<T>(private val sizeOf: (T) -> Long, private val release: (T) -
     }
 
     fun failCapture() { capturing = false }
+
+    fun rotateClockwise(id: Long): Boolean {
+        if (closed || busy) return false
+        val index = entries.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        val page = entries[index]
+        entries[index] = page.copy(quarterTurns = (page.quarterTurns + 1) % 4)
+        return true
+    }
+
+    fun moveEarlier(id: Long) = move(id, -1)
+    fun moveLater(id: Long) = move(id, 1)
+
+    private fun move(id: Long, offset: Int): Boolean {
+        if (closed || busy) return false
+        val index = entries.indexOfFirst { it.id == id }
+        val destination = index + offset
+        if (index < 0 || destination !in entries.indices) return false
+        val page = entries.removeAt(index)
+        entries.add(destination, page)
+        return true
+    }
 
     fun remove(id: Long): Boolean {
         if (closed || busy) return false
