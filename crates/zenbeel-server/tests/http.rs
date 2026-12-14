@@ -440,6 +440,12 @@ async fn web_and_api_cover_real_local_file_operations_and_security() {
         "upload_review_save",
         "upload_review_cancel",
         "upload_destination",
+        "upload_persisted",
+        "upload_persist_failed",
+        "upload_recovered",
+        "upload_recovery_failed",
+        "upload_recovery_retry",
+        "upload_cleanup",
     ] {
         event["action"] = serde_json::json!(action);
         assert_eq!(

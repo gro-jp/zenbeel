@@ -156,6 +156,10 @@ class NativeLibraryTests(unittest.TestCase):
     def has_element(self, identifier):
         return bool(self.driver.find_elements(AppiumBy.ACCESSIBILITY_ID if PLATFORM == 'ios' else AppiumBy.ID, identifier))
 
+    def reopen_app(self):
+        self.driver.terminate_app('org.zenbeel.app')
+        self.driver.activate_app('org.zenbeel.app')
+
     def test_upload_retry_preserves_a_committed_file_and_workspace(self):
         name = 'Retry-' + uuid.uuid4().hex[:10] + '.txt'
         content = 'Saved once despite a lost response.'
@@ -166,6 +170,14 @@ class NativeLibraryTests(unittest.TestCase):
             self.assertTrue(self.element('retry_upload').is_enabled())
             self.tap('settings_tab'); self.set_workspace_address('http://127.0.0.1:1')
             self.assertFalse(self.element('connect_workspace').is_enabled(), 'A pending upload must stay bound to its original workspace')
+            self.reopen_app()
+            self.upload_status('Upload not confirmed')
+            self.assertEqual(len(proxy.uploads), 1, 'Recovery must wait for an explicit Retry')
+            self.assertFalse(self.element('new_note').is_enabled())
+            self.tap('settings_tab')
+            recovered_address = self.element('workspace_url').get_attribute('value') if PLATFORM == 'ios' else self.element('workspace_url').text
+            self.assertEqual(recovered_address, proxy.address, 'Recovery must restore the original workspace')
+            self.assertFalse(self.element('connect_workspace').is_enabled())
             self.tap('library_tab'); self.tap('retry_upload'); self.upload_status('Saved')
             self.assertFalse(self.has_element('retry_upload'))
             self.assertEqual(len(proxy.uploads), 2)

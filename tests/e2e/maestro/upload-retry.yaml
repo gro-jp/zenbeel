@@ -48,6 +48,17 @@ appId: org.zenbeel.app
 - assertVisible:
     id: new_note
     enabled: false
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: upload_status
+      text: Upload not confirmed
+    timeout: 30000
+- assertVisible:
+    id: new_note
+    enabled: false
 - tapOn:
     id: retry_upload
     enabled: true
