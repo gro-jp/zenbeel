@@ -45,6 +45,7 @@ android.sourceSets["main"].assets.srcDir(metadataDirectory)
 tasks.named("preBuild").configure { dependsOn(generateMetadata) }
 tasks.register("exportRuntimeDependencies") {
     val output = layout.buildDirectory.file("reports/runtime-dependencies.json")
+    inputs.files(configurations.named("debugRuntimeClasspath"))
     outputs.file(output)
     doLast {
         val entries = configurations["debugRuntimeClasspath"].resolvedConfiguration.resolvedArtifacts

@@ -7,6 +7,7 @@ appId: org.zenbeel.app
     enabled: true
 - tapOn:
     id: workspace_url
+    point: "90%,50%"
 - eraseText
 - inputText: ${WORKSPACE_URL}
 - assertVisible:
@@ -48,6 +49,17 @@ appId: org.zenbeel.app
 - assertVisible:
     id: new_note
     enabled: false
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: upload_status
+      text: Upload not confirmed
+    timeout: 30000
+- assertVisible:
+    id: new_note
+    enabled: false
 - tapOn:
     id: retry_upload
     enabled: true
@@ -62,16 +74,14 @@ appId: org.zenbeel.app
 - tapOn:
     id: dismiss_upload
     enabled: true
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - hideKeyboard
+# Relaunching the app already closed the editor and keyboard. A Back-based
+# keyboard dismissal here would leave the app on Android.
 - tapOn:
     id: settings_tab
     enabled: true
 - tapOn:
     id: workspace_url
+    point: "90%,50%"
 - eraseText
 - inputText: ${DIRECT_URL}
 - assertVisible:

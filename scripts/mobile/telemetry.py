@@ -60,6 +60,8 @@ required_actions = {('mobile.screen', 'scanner')} | {('mobile.action', action) f
 required_actions |= {('mobile.action', action) for action in (
     'upload_start', 'upload_retry', 'upload_failed', 'upload_saved', 'upload_discard', 'upload_dismiss',
     'upload_review_save', 'upload_review_cancel', 'upload_destination', 'clear_name',
+    'upload_persisted', 'upload_persist_failed', 'upload_recovered', 'upload_recovery_failed',
+    'upload_recovery_retry', 'upload_cleanup',
 )}
 required_actions.add(('mobile.screen', 'upload_review'))
 

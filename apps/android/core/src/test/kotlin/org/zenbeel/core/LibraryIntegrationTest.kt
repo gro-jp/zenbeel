@@ -25,7 +25,7 @@ class LibraryIntegrationTest {
         val folder = client.library().folders.first { it.name == prefix }
         val bytes = byteArrayOf(0, -1, 10, 42, 99)
         val request = UploadRequest("$prefix.bin", bytes, folder.id)
-        val session = UploadSession()
+        val session = UploadSession(RecoveryJournal())
         assertFalse(session.submit(client, request, folder.name))
         assertTrue(session.hasPending)
         val saved = client.library(folder = folder.id).items.single { it.name == request.name }

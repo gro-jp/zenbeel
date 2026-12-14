@@ -10,8 +10,8 @@ settings:
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     GCC_TREAT_WARNINGS_AS_ERRORS: YES
     DEVELOPMENT_TEAM: ''
-    MARKETING_VERSION: 0.0.6
-    CURRENT_PROJECT_VERSION: 6
+    MARKETING_VERSION: 0.0.7
+    CURRENT_PROJECT_VERSION: 7
     TARGETED_DEVICE_FAMILY: '1,2'
 packages:
   ZenbeelKit:
@@ -20,7 +20,11 @@ targets:
   Zenbeel:
     type: application
     platform: iOS
-    sources: [Zenbeel]
+    sources:
+      - path: Zenbeel
+        excludes: [ThirdParty]
+      - path: Zenbeel/ThirdParty
+        type: folder
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

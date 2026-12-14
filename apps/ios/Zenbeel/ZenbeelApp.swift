@@ -24,7 +24,7 @@ import ZenbeelKit
     @Published var address: String
     @Published var share: SharePayload?
     private var client: LibraryClient
-    let uploads = UploadSession()
+    let uploads = UploadSession(journal: UploadStorage.journal())
     @Published private(set) var draft: UploadDraft?
     private var draftClient: LibraryClient?
     var hasUnconfirmedWork: Bool { uploads.hasPending || draft != nil }
@@ -36,6 +36,26 @@ import ZenbeelKit
             ?? UserDefaults.standard.string(forKey: "workspace") ?? "http://127.0.0.1:7140"
         address = configured
         client = (try? LibraryClient(address: configured)) ?? (try! LibraryClient(address: "http://127.0.0.1:7140"))
+        recoverUpload()
+    }
+    func recoverUpload(retry: Bool = false) {
+        guard !busy else { return }
+        busy = true; error = nil
+        Task {
+            defer { busy = false }
+            if retry { await client.activity("upload_recovery_retry") }
+            let recovered = await uploads.recover()
+            if let workspace = uploads.state.workspace, let original = try? LibraryClient(address: workspace) {
+                address = workspace; client = original
+                UserDefaults.standard.set(workspace, forKey: "workspace")
+                library = nil; folder = nil; search = ""
+            }
+            if !recovered { await client.activity("upload_recovery_failed") }
+            else if uploads.state.durable { await client.activity("upload_recovered") }
+            if !retry { await client.activity("library", screen: true) }
+            do { library = try await client.library(folder: folder, search: search, trash: section == "trash") }
+            catch { self.error = error.localizedDescription }
+        }
     }
     func activity(_ name: String, screen: Bool = false) { Task { await client.activity(name, screen: screen) } }
     func navigate(_ section: String) {
@@ -91,7 +111,16 @@ import ZenbeelKit
         if uploads.state.phase == .failed { performUpload { _ in await self.uploads.retry() } }
     }
     func discardUpload() {
-        if uploads.state.phase == .failed { perform { _ in _ = await self.uploads.discard() } }
+        let blocked = uploads.state.phase == .blocked
+        if blocked || uploads.state.phase == .failed {
+            perform { api in
+                _ = await self.uploads.discard()
+                if blocked { await api.activity("upload_discard") }
+            }
+        }
+    }
+    func cleanupUpload() {
+        if uploads.state.phase == .saved && uploads.state.cleanupPending { performUpload { _ in await self.uploads.cleanup() } }
     }
     func dismissUpload() {
         if uploads.dismiss() { activity("upload_dismiss") }

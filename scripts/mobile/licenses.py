@@ -86,6 +86,19 @@ def inventory():
         records.append({'coordinate': entry['coordinate'], 'license': license_id, 'notices': files})
     return records, assets
 
+def verify_apk_notices(package, resources):
+    expected = (resources / 'inventory.json').read_bytes()
+    try:
+        if package.read('assets/third-party/inventory.json') != expected:
+            raise ValueError('The APK dependency inventory differs from the reviewed source')
+        for record in json.loads(expected):
+            for notice in record['notices']:
+                content = package.read('assets/third-party/' + notice['file'])
+                if hashlib.sha256(content).hexdigest() != notice['sha256']:
+                    raise ValueError('The APK contains an altered dependency notice: ' + notice['file'])
+    except KeyError as error:
+        raise ValueError('The APK is missing a required dependency notice') from error
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')

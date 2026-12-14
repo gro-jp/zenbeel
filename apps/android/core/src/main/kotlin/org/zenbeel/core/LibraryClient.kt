@@ -49,6 +49,7 @@ private class Trace(val traceId: String = UUID.randomUUID().toString().replace("
 }
 class LibraryClient(address: String, private val transport: HttpTransport = UrlTransport()) {
     private val endpoint = Endpoint(address)
+    val workspace: String get() = "${endpoint.uri.scheme}://${endpoint.uri.rawAuthority}"
     private val json = Json { ignoreUnknownKeys = true }
     private val sessionId = UUID.randomUUID().toString()
     private var csrf: String? = null

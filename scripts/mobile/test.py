@@ -21,7 +21,13 @@ def command(args, log, cwd=ROOT, env=None):
     with log.open('w') as output:
         result = subprocess.run(args, cwd=cwd, env=env, stdout=output, stderr=subprocess.STDOUT, text=True)
     text = log.read_text(errors='replace')
-    print('\n'.join(text.splitlines()[-25:]))
+    lines = text.splitlines()
+    if result.returncode and len(lines) > 50:
+        # Maestro puts its failed assertion before the update notice and driver
+        # shutdown log. Keep that diagnostic visible in the CI job log.
+        print('\n'.join(lines[:25]))
+        print(f'Full output: {log.relative_to(ROOT)}')
+    print('\n'.join(lines[-25:]))
     if result.returncode: raise SystemExit(result.returncode)
     return text
 
@@ -88,8 +94,8 @@ def suite(name):
     log = ROOT / 'artifacts/mobile' / (name + '.log')
     device = os.environ.get('ZENBEEL_DEVICE')
     if name in ['ios-unit', 'ios-integration']:
-        selected = 'ClientTests|PNGPrivacyTests|UploadTests|UploadDraftTests' if name == 'ios-unit' else 'LibraryIntegrationTests'
-        text = command(['swift', 'test', '--package-path', 'apps/ios/ZenbeelKit', '--filter', selected], log)
+        selection = ['--skip', 'LibraryIntegrationTests'] if name == 'ios-unit' else ['--filter', 'LibraryIntegrationTests']
+        text = command(['swift', 'test', '--package-path', 'apps/ios/ZenbeelKit', *selection], log)
         if not re.search(r'Test run with [1-9][0-9]* tests?', text): raise SystemExit('No Swift tests were discovered')
     elif name in ['android-unit', 'android-integration']:
         task = 'test' if name == 'android-unit' else 'integrationTest'

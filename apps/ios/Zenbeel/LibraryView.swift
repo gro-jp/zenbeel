@@ -181,7 +181,7 @@ struct LibraryView: View {
             }
             Section {
                 Text("Run Zenbeel on this Mac for the iOS simulator. A physical device needs a secure tunnel to a local endpoint. Remote authentication will arrive with Keycloak.")
-                Text("Unconfirmed uploads stay in memory for Retry while the app remains open. Retry or discard the local copy before changing workspaces. Closing the app loses that copy.")
+                Text("After Save, one unconfirmed upload is encrypted on this device. Reopen the app and choose Retry to send it to its original workspace. Retry or discard the local copy before changing workspaces. Unsaved drafts are lost when the app closes.")
                 Text("Zenbeel · MIT OR Apache-2.0")
             }.font(.callout).foregroundStyle(.secondary)
         }

@@ -43,12 +43,15 @@ private struct Trace: Sendable {
 
 public actor LibraryClient {
     private let endpoint: Endpoint
+    public nonisolated let workspace: String
     private let transport: any HTTPTransport
     private let sessionID = UUID().uuidString.lowercased()
     private var csrf: String?
     private var capabilities: Set<String> = []
     public init(address: String, transport: any HTTPTransport = SessionTransport()) throws {
         endpoint = try Endpoint(address); self.transport = transport
+        var parts = URLComponents(url: endpoint.url, resolvingAgainstBaseURL: false)!
+        parts.path = ""; workspace = parts.string!
     }
     private func url(_ path: String, query: [URLQueryItem] = []) -> URL {
         var parts = URLComponents(url: endpoint.url, resolvingAgainstBaseURL: false)!

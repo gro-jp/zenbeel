@@ -8,8 +8,13 @@ appId: org.zenbeel.app
 - tapOn:
     id: workspace_url
     enabled: true
+    # Backspace clears only left of the cursor; tap after the existing URL.
+    point: "90%,50%"
 - eraseText
 - inputText: ${WORKSPACE_URL}
+- assertVisible:
+    id: workspace_url
+    text: ${WORKSPACE_URL}
 - runFlow:
     when:
       platform: Android
@@ -18,6 +23,14 @@ appId: org.zenbeel.app
 - tapOn:
     id: connect_workspace
     enabled: true
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: connect_workspace
+      enabled: true
+    timeout: 15000
+- assertNotVisible:
+    id: error_message
 - tapOn:
     id: library_tab
     enabled: true

@@ -800,6 +800,46 @@
     ]
   },
   {
+    "coordinate": "com.google.code.findbugs:jsr305:3.0.2",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "com.google.code.findbugs--jsr305--3.0.2/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "com.google.code.gson:gson:2.13.2",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "com.google.code.gson--gson--2.13.2/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "com.google.crypto.tink:tink-android:1.24.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "com.google.crypto.tink--tink-android--1.24.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "coordinate": "com.google.errorprone:error_prone_annotations:2.41.0",
+    "license": "Apache-2.0",
+    "notices": [
+      {
+        "file": "com.google.errorprone--error_prone_annotations--2.41.0/0-LICENSE-APACHE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
     "coordinate": "com.google.guava:listenablefuture:1.0",
     "license": "Apache-2.0",
     "notices": [

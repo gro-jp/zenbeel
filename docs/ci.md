@@ -79,10 +79,14 @@ Android harnesses use Gradle unit/instrumentation tests and real emulator flows;
 iOS harnesses select a shared Xcode scheme and simulator for XCTest/XCUITest.
 Maestro and Appium exercise the native library and system picker/share surfaces on both
 platforms. Both also run a lost-upload-response flow through an isolated HTTP proxy,
-then verify unchanged retries, the original receipt, one server file and exact
-downloaded bytes. Appium additionally checks discard without server deletion,
-workspace locking and failed refreshes after a successful save. Required native
-upload lifecycle actions must reach the recording OTLP receiver.
+terminate and reopen the app, then verify explicit unchanged retries, the original
+receipt, one server file and exact downloaded bytes. Appium also verifies encrypted
+record corruption, unwritable storage before transmission, cleanup failure after
+a confirmed save, discard without server deletion, workspace locking and failed
+refreshes. Persistence, recovery and cleanup actions must reach the recording OTLP
+receiver. Native key-store tests verify that recovery never replaces a missing key.
+The Swift license gate checks pinned source, crypto binary hashes and notices in
+the built app; packaging checks dependency notices in both native artifacts.
 Native tests verify image privacy and generated scan PDFs. Physical iOS
 camera capture requires supported hardware; simulator CI does not claim that coverage.
 See [mobile setup and scope](mobile.md).

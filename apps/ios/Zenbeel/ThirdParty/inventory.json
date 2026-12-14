@@ -1,0 +1,37 @@
+{
+  "source": {
+    "url": "https://github.com/jedisct1/swift-sodium.git",
+    "revision": "19d6edbb70bce36891993518cd399a043153007a",
+    "license": "ISC"
+  },
+  "libsodium_source_revision": "2d174d5e060b7212fe82b594fdc189e5f36d0965",
+  "binaries": {
+    "Clibsodium.xcframework/ios-arm64_arm64e/libsodium.a": "91f10876471e0bdd39444dbbf96f9aac738799bebfef3f10dd562e5dd4986d6a",
+    "Clibsodium.xcframework/ios-arm64_arm64e_x86_64-maccatalyst/libsodium.a": "ff8cf01db7434ee3035bb17e3c85f74c3fbfd797393b75e489685b2ce8b97be8",
+    "Clibsodium.xcframework/ios-arm64_arm64e_x86_64-simulator/libsodium.a": "55275765fb02a3a1667c60b421b713bd07b5dec9f5b6f7ae3e9ef2d2d60a9c0b",
+    "Clibsodium.xcframework/macos-arm64_arm64e_x86_64/libsodium.a": "8c671993d205128cd255e5d647af0a777f5150bd49b2bcb5243f02c7530908b0",
+    "Clibsodium.xcframework/tvos-arm64_arm64e/libsodium.a": "957d57a7f1ee5ddf74d8d3e97d7a63897a141e32934cbd4d6265a37cf80c28fc",
+    "Clibsodium.xcframework/tvos-arm64_arm64e_x86_64-simulator/libsodium.a": "f7723f0cd7a724b29d0a7ec9d892db5355ce15c1c4b06af589eebab4efedd07d",
+    "Clibsodium.xcframework/watchos-arm64_arm64_32_arm64e/libsodium.a": "d6ef1ea5eb815199797dfd196b9faae212a9b02cfbcd0ff85c74f40ad8a8bdf2",
+    "Clibsodium.xcframework/watchos-arm64_arm64e_x86_64-simulator/libsodium.a": "15684ce98c2c4a238e12aa60336cdce1cc730cdccf4a9db1eeab101782e5844c",
+    "Clibsodium.xcframework/xros-arm64_arm64e/libsodium.a": "e2ef7a1ffa2d7ff738de168a2ddcbdc5b7f5ca36537d2cd22f46c9bf27f05c37",
+    "Clibsodium.xcframework/xros-arm64_arm64e-simulator/libsodium.a": "c6bcace013eb6cd0bfafcd122ab019933f8b13e712a2dc5bfa3cb86a69b7b39c"
+  },
+  "notices": [
+    {
+      "component": "swift-sodium",
+      "file": "swift-sodium-LICENSE.txt",
+      "license": "ISC",
+      "sha256": "65bdb1ccfab986d20315fe5384c09c9eadabaa7128eac584e1daf6bc558346d3",
+      "checkout_path": "LICENSE",
+      "source": "https://github.com/jedisct1/swift-sodium/blob/19d6edbb70bce36891993518cd399a043153007a/LICENSE"
+    },
+    {
+      "component": "libsodium",
+      "file": "libsodium-LICENSE.txt",
+      "license": "ISC",
+      "sha256": "508a76d186356c0dd807a670ef510964f8724557024796a2c426c6c0e19ab683",
+      "source": "https://github.com/jedisct1/libsodium/blob/2d174d5e060b7212fe82b594fdc189e5f36d0965/LICENSE"
+    }
+  ]
+}

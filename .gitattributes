@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 * text=auto eol=lf
+
+# Preserve the exact upstream ISC notice, including its final blank line.
+apps/ios/Zenbeel/ThirdParty/*-LICENSE.txt whitespace=-blank-at-eof
 *.bat text eol=crlf
 *.cmd text eol=crlf
 *.png binary

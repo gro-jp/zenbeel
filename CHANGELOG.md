@@ -6,6 +6,21 @@ version compatibility.
 
 ## Unreleased
 
+## v0.0.7 — 2026-12-14
+
+### Added
+
+- One encrypted pending upload per native app, persisted before transmission and recovered after process termination with its original bytes, filename, folder, workspace and UUID.
+- Explicit recovery and discard for unavailable keys or damaged records, plus local cleanup retry after a confirmed server save.
+- XChaCha20-Poly1305 envelope encryption with Android Keystore and iOS Keychain protection, private atomic file storage, durability barriers and backup exclusion.
+- Test-first recovery and encrypted-storage coverage, real device key-store tests, restart flows in Maestro and Appium, and Appium storage/corruption/cleanup failure checks on both platforms.
+- Required persistence and recovery telemetry, pinned permissive mobile crypto dependencies, and checks that dependency notices are present in distributed apps.
+
+### Fixed
+
+- Android dependency inventories refresh when runtime dependencies change; Swift unit discovery includes new suites automatically.
+- Appium loads the selected platform's driver, and macOS acceptance can provision a separate local PostgreSQL instance.
+
 ## v0.0.6 — 2026-12-14
 
 ### Added

@@ -27,7 +27,7 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("workspace", 0)
     var address by mutableStateOf(preferences.getString("url", "http://127.0.0.1:7140")!!)
     private var client = LibraryClient(address)
-    val uploads = UploadSession()
+    val uploads = UploadSession(UploadStorage.journal(application))
     var draft by mutableStateOf<UploadDraft?>(null)
         private set
     private var draftClient: LibraryClient? = null
@@ -39,7 +39,28 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
     var folder by mutableStateOf<String?>(null)
     var section by mutableStateOf("library")
     var share by mutableStateOf<SharePayload?>(null)
-    init { refresh(); activity("library", screen = true) }
+    init { recoverUpload() }
+    fun recoverUpload(retry: Boolean = false) {
+        if (busy) return
+        busy = true; error = null
+        viewModelScope.launch {
+            try {
+                if (retry) client.activity("upload_recovery_retry")
+                val recovered = uploads.recover()
+                uploads.state.value.workspace?.let {
+                    address = it; client = LibraryClient(it)
+                    preferences.edit { putString("url", it) }
+                    library = null; folder = null; search = ""
+                }
+                if (!recovered) client.activity("upload_recovery_failed")
+                else if (uploads.state.value.durable) client.activity("upload_recovered")
+                if (!retry) client.activity("library", screen = true)
+                library = client.library(folder, search, section == "trash")
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { error = failure.message ?: "The library could not refresh. Your retained upload was kept." }
+            finally { busy = false }
+        }
+    }
     fun activity(name: String, screen: Boolean = false) { viewModelScope.launch { client.activity(name, screen) } }
     fun navigate(destination: String) {
         section = destination; folder = null; search = ""; activity(destination, true)
@@ -92,7 +113,14 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
         if (uploads.state.value.phase == UploadPhase.FAILED) performUpload { uploads.retry() }
     }
     fun discardUpload() {
-        if (uploads.state.value.phase == UploadPhase.FAILED) perform { uploads.discard() }
+        val blocked = uploads.state.value.phase == UploadPhase.BLOCKED
+        if (blocked || uploads.state.value.phase == UploadPhase.FAILED) perform {
+            uploads.discard()
+            if (blocked) it.activity("upload_discard")
+        }
+    }
+    fun cleanupUpload() {
+        if (uploads.state.value.phase == UploadPhase.SAVED && uploads.state.value.cleanupPending) performUpload { uploads.cleanup() }
     }
     fun dismissUpload() {
         if (uploads.dismiss()) activity("upload_dismiss")
