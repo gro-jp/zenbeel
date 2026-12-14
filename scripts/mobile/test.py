@@ -21,7 +21,13 @@ def command(args, log, cwd=ROOT, env=None):
     with log.open('w') as output:
         result = subprocess.run(args, cwd=cwd, env=env, stdout=output, stderr=subprocess.STDOUT, text=True)
     text = log.read_text(errors='replace')
-    print('\n'.join(text.splitlines()[-25:]))
+    lines = text.splitlines()
+    if result.returncode and len(lines) > 50:
+        # Maestro puts its failed assertion before the update notice and driver
+        # shutdown log. Keep that diagnostic visible in the CI job log.
+        print('\n'.join(lines[:25]))
+        print(f'Full output: {log.relative_to(ROOT)}')
+    print('\n'.join(lines[-25:]))
     if result.returncode: raise SystemExit(result.returncode)
     return text
 

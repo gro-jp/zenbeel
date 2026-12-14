@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
                             OutlinedTextField(value = model.address, onValueChange = { model.address = it }, label = { Text("Workspace URL") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true, modifier = Modifier.fillMaxWidth().testTag("workspace_url"))
                             Button(model::connect, enabled = !model.busy && !model.hasUnconfirmedWork, modifier = Modifier.testTag("connect_workspace")) { Text("Connect") }
                             Text("For an emulator or USB device, forward port 7140 with adb reverse tcp:7140 tcp:7140. Remote authentication will arrive with Keycloak.")
-                            Text("Unconfirmed uploads stay in memory for Retry while the app remains open. Retry or discard the local copy before changing workspaces. Closing the app loses that copy.")
+                            Text("After Save, one unconfirmed upload is encrypted on this device. Reopen the app and choose Retry to send it to its original workspace. Retry or discard the local copy before changing workspaces. Unsaved drafts are lost when the app closes.")
                             Text("Zenbeel · MIT OR Apache-2.0", style = MaterialTheme.typography.bodySmall)
                         }
                     } else {

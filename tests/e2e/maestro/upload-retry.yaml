@@ -73,11 +73,8 @@ appId: org.zenbeel.app
 - tapOn:
     id: dismiss_upload
     enabled: true
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - hideKeyboard
+# Relaunching the app already closed the editor and keyboard. A Back-based
+# keyboard dismissal here would leave the app on Android.
 - tapOn:
     id: settings_tab
     enabled: true
