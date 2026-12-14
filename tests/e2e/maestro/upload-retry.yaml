@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+appId: org.zenbeel.app
+---
+- launchApp
+- tapOn:
+    id: settings_tab
+    enabled: true
+- tapOn:
+    id: workspace_url
+- eraseText
+- inputText: ${WORKSPACE_URL}
+- assertVisible:
+    id: workspace_url
+    text: ${WORKSPACE_URL}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- tapOn:
+    id: connect_workspace
+    enabled: true
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    notVisible:
+      id: error_message
+    timeout: 15000
+- tapOn:
+    id: library_tab
+    enabled: true
+- tapOn:
+    id: new_note
+    enabled: true
+- tapOn:
+    id: name_input
+- inputText: ${NOTE_NAME}
+- tapOn:
+    id: note_body
+- inputText: Retained through a lost response.
+- tapOn:
+    id: save_note
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: upload_status
+      text: Upload not confirmed
+    timeout: 30000
+- assertVisible:
+    id: new_note
+    enabled: false
+- tapOn:
+    id: retry_upload
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: upload_status
+      text: Saved
+    timeout: 30000
+- assertNotVisible:
+    id: retry_upload
+- takeScreenshot: artifacts/mobile/maestro-upload-retry
+- tapOn:
+    id: dismiss_upload
+    enabled: true
+- tapOn:
+    id: settings_tab
+    enabled: true
+- tapOn:
+    id: workspace_url
+- eraseText
+- inputText: ${DIRECT_URL}
+- assertVisible:
+    id: workspace_url
+    text: ${DIRECT_URL}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- tapOn:
+    id: connect_workspace
+    enabled: true
+    retryTapIfNoChange: true
+- tapOn:
+    id: library_tab
+    enabled: true

@@ -9,6 +9,7 @@ private enum Editor: String, Identifiable { case folder, note, rename, move; var
 
 struct LibraryView: View {
     @ObservedObject var model: LibraryModel
+    @ObservedObject private var uploads: UploadSession
     @State private var editor: Editor?
     @State private var selected: ZenbeelKit.LibraryItem?
     @State private var showActions = false
@@ -19,6 +20,11 @@ struct LibraryView: View {
     @State private var scanner = false
     @State private var photo: PhotosPickerItem?
     @Environment(\.horizontalSizeClass) private var horizontalSize
+
+    init(model: LibraryModel) {
+        self.model = model
+        uploads = model.uploads
+    }
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
@@ -32,6 +38,7 @@ struct LibraryView: View {
         } detail: {
             VStack(spacing: 0) {
                 if horizontalSize == .compact { HStack { navigation }.padding(.horizontal).padding(.top, 8) }
+                UploadStatusView(state: uploads.state, model: model)
                 if let error = model.error {
                     Text(error).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
                         .padding().background(.red.opacity(0.06)).accessibilityIdentifier("error_message")
@@ -120,11 +127,11 @@ struct LibraryView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         if model.folder != nil { Button("All files") { model.folder = nil; model.refresh() }.accessibilityIdentifier("all_files") }
-                        Button { name = ""; note = ""; editor = .note; model.activity("new_note") } label: { Label("New note", systemImage: "square.and.pencil") }.accessibilityIdentifier("new_note")
+                        Button { name = ""; note = ""; editor = .note; model.activity("new_note") } label: { Label("New note", systemImage: "square.and.pencil") }.accessibilityIdentifier("new_note").disabled(uploads.hasPending)
                         if model.folder == nil { Button { name = ""; editor = .folder; model.activity("new_folder") } label: { Label("Folder", systemImage: "folder.badge.plus") }.accessibilityIdentifier("new_folder") }
-                        Button { fileImporter = true; model.activity("import_file") } label: { Label("Import file", systemImage: "square.and.arrow.up") }.accessibilityIdentifier("import_file")
-                        PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo") }.accessibilityIdentifier("import_photo")
-                        if VNDocumentCameraViewController.isSupported { Button { scanner = true; model.activity("scan") } label: { Label("Scan", systemImage: "doc.viewfinder") }.accessibilityIdentifier("scan_document") }
+                        Button { fileImporter = true; model.activity("import_file") } label: { Label("Import file", systemImage: "square.and.arrow.up") }.accessibilityIdentifier("import_file").disabled(uploads.hasPending)
+                        PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo") }.accessibilityIdentifier("import_photo").disabled(uploads.hasPending)
+                        if VNDocumentCameraViewController.isSupported { Button { scanner = true; model.activity("scan") } label: { Label("Scan", systemImage: "doc.viewfinder") }.accessibilityIdentifier("scan_document").disabled(uploads.hasPending) }
                     }.buttonStyle(.bordered).padding(.horizontal)
                 }.padding(.bottom, 10).disabled(model.busy)
             }
@@ -162,11 +169,11 @@ struct LibraryView: View {
         Form {
             Section("Local workspace") {
                 TextField("http://127.0.0.1:7140", text: $model.address).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("workspace_url")
-                Button("Connect") { model.connect() }.accessibilityIdentifier("connect_workspace").disabled(model.busy)
+                Button("Connect") { model.connect() }.accessibilityIdentifier("connect_workspace").disabled(model.busy || uploads.hasPending)
             }
             Section {
                 Text("Run Zenbeel on this Mac for the iOS simulator. A physical device needs a secure tunnel to a local endpoint. Remote authentication will arrive with Keycloak.")
-                Text("Changes require a connection. If a request fails, refresh to check its result before retrying. Files are never silently queued.")
+                Text("Unconfirmed uploads stay in memory for Retry while the app remains open. Retry or discard the local copy before changing workspaces. Closing the app loses that copy.")
                 Text("Zenbeel · MIT OR Apache-2.0")
             }.font(.callout).foregroundStyle(.secondary)
         }
@@ -180,8 +187,15 @@ struct LibraryView: View {
                         Button(folder.name) { if let selected { model.move(selected, folder: folder.id) }; self.editor = nil; selected = nil }.accessibilityIdentifier("destination_\(folder.name)")
                     }
                 } else {
-                    TextField(editor == .folder ? "Folder name" : "File name", text: $name).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("name_input")
+                    HStack {
+                        TextField(editor == .folder ? "Folder name" : "File name", text: $name).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("name_input")
+                        if !name.isEmpty {
+                            Button { name = ""; model.activity("clear_name") } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                                .buttonStyle(.borderless).accessibilityLabel("Clear name").accessibilityIdentifier("clear_name")
+                        }
+                    }
                     if editor == .note { TextEditor(text: $note).frame(minHeight: 180).accessibilityLabel("Note text").accessibilityIdentifier("note_body") }
+                    if let error = model.error { Text(error).foregroundStyle(.red) }
                 }
             }
             .navigationTitle(editor == .folder ? "New folder" : editor == .note ? "New note" : editor == .move ? "Move file" : "Rename")
@@ -191,7 +205,7 @@ struct LibraryView: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") {
                             if editor == .folder { model.createFolder(name) }
-                            if editor == .note { model.upload(name, data: Data(note.utf8)) }
+                            if editor == .note, !model.upload(name, data: Data(note.utf8)) { return }
                             if editor == .rename, let selected { model.rename(selected, name: name) }
                             self.editor = nil; selected = nil
                         }.accessibilityIdentifier(editor == .note ? "save_note" : "save_name").disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)

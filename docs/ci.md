@@ -78,7 +78,12 @@ browser-to-backend trace path in Chromium, Firefox, and WebKit.
 Android harnesses use Gradle unit/instrumentation tests and real emulator flows;
 iOS harnesses select a shared Xcode scheme and simulator for XCTest/XCUITest.
 Maestro and Appium exercise the native library and system picker/share surfaces on both
-platforms. Native tests verify image privacy and generated scan PDFs. Physical iOS
+platforms. Both also run a lost-upload-response flow through an isolated HTTP proxy,
+then verify unchanged retries, the original receipt, one server file and exact
+downloaded bytes. Appium additionally checks discard without server deletion,
+workspace locking and failed refreshes after a successful save. Required native
+upload lifecycle actions must reach the recording OTLP receiver.
+Native tests verify image privacy and generated scan PDFs. Physical iOS
 camera capture requires supported hardware; simulator CI does not claim that coverage.
 See [mobile setup and scope](mobile.md).
 

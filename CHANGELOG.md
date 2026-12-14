@@ -6,6 +6,25 @@ version compatibility.
 
 ## Unreleased
 
+## v0.0.5 — 2026-12-14
+
+### Added
+
+- Native upload states and explicit Retry with immutable in-memory bytes, request IDs and original workspace/folder binding.
+- Confirmation before discarding a pending local copy, duplicate-upload guards and a saved receipt independent of library refresh failures.
+- Server-capability checks before sending files, receipt validation, and test-first native unit/integration coverage.
+- Maestro and Appium fault-injection acceptance on both platforms, verifying one server file after a lost successful response and unchanged retry bytes.
+- Required OpenTelemetry upload lifecycle events with no content, names or request IDs in attributes.
+
+### Fixed
+
+- Added an accessible iOS name-clearing control and made rename acceptance verify the complete entered name before saving.
+- Native acceptance rejects empty or skipped Appium runs and failed, errored or skipped Maestro reports.
+
+### Scope
+
+- Retained uploads require the app to remain open; no persistent offline queue or background synchronization is included.
+
 ## v0.0.4 — 2026-12-14
 
 ### Added

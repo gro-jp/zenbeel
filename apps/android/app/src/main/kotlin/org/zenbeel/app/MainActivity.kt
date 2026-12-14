@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun ZenbeelScreen(model: LibraryModel = viewModel()) {
+    val upload by model.uploads.state.collectAsState()
     val context = LocalContext.current
     var editor by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<LibraryItem?>(null) }
@@ -94,14 +95,15 @@ class MainActivity : ComponentActivity() {
             ) { padding ->
                 Column(Modifier.padding(padding).fillMaxSize()) {
                     if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    UploadStatus(upload, model)
                     model.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp).testTag("error_message")) }
                     if (model.section == "settings") {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                             Text("Local workspace", style = MaterialTheme.typography.titleLarge)
                             OutlinedTextField(value = model.address, onValueChange = { model.address = it }, label = { Text("Workspace URL") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true, modifier = Modifier.fillMaxWidth().testTag("workspace_url"))
-                            Button(model::connect, enabled = !model.busy, modifier = Modifier.testTag("connect_workspace")) { Text("Connect") }
+                            Button(model::connect, enabled = !model.busy && !upload.hasPending, modifier = Modifier.testTag("connect_workspace")) { Text("Connect") }
                             Text("For an emulator or USB device, forward port 7140 with adb reverse tcp:7140 tcp:7140. Remote authentication will arrive with Keycloak.")
-                            Text("Changes require a connection. Refresh after a failed request before retrying. Files are never silently queued.")
+                            Text("Unconfirmed uploads stay in memory for Retry while the app remains open. Retry or discard the local copy before changing workspaces. Closing the app loses that copy.")
                             Text("Zenbeel · MIT OR Apache-2.0", style = MaterialTheme.typography.bodySmall)
                         }
                     } else {
@@ -112,11 +114,11 @@ class MainActivity : ComponentActivity() {
                         }
                         if (model.section == "library") Row(Modifier.horizontalScroll(rememberScrollState()).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (model.folder != null) OutlinedButton({ model.folder = null; model.refresh() }, modifier = Modifier.testTag("all_files")) { Text("All files") }
-                            Button({ name = ""; note = ""; editor = "note"; model.activity("new_note") }, enabled = !model.busy, modifier = Modifier.testTag("new_note")) { Text("New note") }
+                            Button({ name = ""; note = ""; editor = "note"; model.activity("new_note") }, enabled = !model.busy && !upload.hasPending, modifier = Modifier.testTag("new_note")) { Text("New note") }
                             if (model.folder == null) OutlinedButton({ name = ""; editor = "folder"; model.activity("new_folder") }, enabled = !model.busy, modifier = Modifier.testTag("new_folder")) { Text("Folder") }
-                            OutlinedButton({ model.activity("import_file"); picker.launch(arrayOf("*/*")) }, enabled = !model.busy, modifier = Modifier.testTag("import_file")) { Text("Import file") }
-                            OutlinedButton({ model.activity("import_photo"); photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !model.busy, modifier = Modifier.testTag("import_photo")) { Text("Photo") }
-                            OutlinedButton({ model.activity("scan"); camera.launch(Manifest.permission.CAMERA) }, enabled = !model.busy, modifier = Modifier.testTag("scan_document")) { Text("Scan") }
+                            OutlinedButton({ model.activity("import_file"); picker.launch(arrayOf("*/*")) }, enabled = !model.busy && !upload.hasPending, modifier = Modifier.testTag("import_file")) { Text("Import file") }
+                            OutlinedButton({ model.activity("import_photo"); photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !model.busy && !upload.hasPending, modifier = Modifier.testTag("import_photo")) { Text("Photo") }
+                            OutlinedButton({ model.activity("scan"); camera.launch(Manifest.permission.CAMERA) }, enabled = !model.busy && !upload.hasPending, modifier = Modifier.testTag("scan_document")) { Text("Scan") }
                         }
                         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (model.library?.items?.isEmpty() == true) item {
@@ -166,12 +168,17 @@ class MainActivity : ComponentActivity() {
                 } else {
                     OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.testTag("name_input"))
                     if (mode == "note") OutlinedTextField(note, { note = it }, label = { Text("Note text") }, minLines = 4, modifier = Modifier.testTag("note_body"))
+                    model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             }
         }, dismissButton = { TextButton({ editor = null; selected = null; model.activity("cancel") }) { Text("Cancel") } }, confirmButton = {
             if (mode != "move") TextButton({
-                when (mode) { "folder" -> model.createFolder(name); "note" -> model.upload(name, note.toByteArray()); "rename" -> selected?.let { model.rename(it, name) } }
-                editor = null; selected = null
+                val accepted = when (mode) {
+                    "note" -> model.upload(name, note.toByteArray())
+                    "folder" -> { model.createFolder(name); true }
+                    else -> { selected?.let { model.rename(it, name) }; true }
+                }
+                if (accepted) { editor = null; selected = null }
             }, enabled = name.isNotBlank(), modifier = Modifier.testTag(if (mode == "note") "save_note" else "save_name")) { Text("Save") }
         })
     }

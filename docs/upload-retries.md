@@ -56,10 +56,17 @@ the completion event includes whether it replayed a receipt.
 
 ## Clients and installation
 
-The v0.0.4 native previews keep their existing connected workflow. The next
-mobile milestone will use this contract for explicit Retry and retained pending
-uploads while the app is open. This server release does not add background sync
-or persistent offline drafts.
+The v0.0.5 native previews use this contract for explicit **Retry**, with one
+pending upload retained in memory while the app remains open. The request keeps
+its original workspace, bytes, name and folder. Clients check the capability
+before every attempt, including a bounded CSRF-token refresh, and reject an
+invalid success receipt. They do not automatically retry connection failures.
+
+A confirmed receipt produces **Saved** independently of a later library refresh.
+**Discard local copy** forgets only the in-memory request, after confirmation;
+it never deletes a server file. Closing or terminating the app loses an
+unconfirmed local copy. Background sync and persistent offline drafts are not
+implemented. See the [mobile guide](mobile.md) for device acceptance and limits.
 
 The additive migration creates `upload_receipts` without changing existing item
 columns or data. Normal startup applies it automatically in native, Docker and

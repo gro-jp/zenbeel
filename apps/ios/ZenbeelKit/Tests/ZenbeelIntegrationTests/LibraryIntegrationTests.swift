@@ -3,7 +3,46 @@ import Foundation
 import Testing
 @testable import ZenbeelKit
 
+private actor LostUploadTransport: HTTPTransport {
+    private let network = SessionTransport()
+    private var lost = false
+    var keys: [String?] = []
+    func send(_ request: URLRequest) async throws -> HTTPResult {
+        let result = try await network.send(request)
+        if request.url?.path == "/api/v1/files", result.status == 200 {
+            keys.append(request.value(forHTTPHeaderField: "Idempotency-Key"))
+            if !lost { lost = true; throw URLError(.networkConnectionLost) }
+        }
+        return result
+    }
+}
+
 @Suite("Real server integration") struct LibraryIntegrationTests {
+    @Test @MainActor func lostResponseRetryKeepsOneFileAndItsOriginalReceipt() async throws {
+        let address = try #require(ProcessInfo.processInfo.environment["ZENBEEL_MOBILE_URL"])
+        let transport = LostUploadTransport()
+        let client = try LibraryClient(address: address, transport: transport)
+        let prefix = "SwiftRetry-\(UUID().uuidString)"
+        try await client.createFolder(prefix)
+        let folder = try #require(try await client.library().folders.first { $0.name == prefix })
+        let bytes = Data([0, 255, 10, 42, 99])
+        let request = try UploadRequest(name: prefix + ".bin", bytes: bytes, folder: folder.id)
+        let session = UploadSession()
+        #expect(await session.submit(client: client, request: request, destination: folder.name) == false)
+        #expect(session.hasPending)
+        let saved = try #require(try await client.library(folder: folder.id).items.first { $0.name == request.name })
+        #expect(await session.retry())
+        #expect(session.state.receipt == saved)
+        #expect(await transport.keys == [request.id, request.id])
+        #expect(try await client.library(folder: folder.id).items.count == 1)
+        try await client.rename(saved.id, name: prefix + "-renamed.bin")
+        #expect(try await client.upload(request: request) == saved)
+        #expect(try await client.library(folder: folder.id).items.first?.name == prefix + "-renamed.bin")
+        #expect(try await client.download(saved.id) == bytes)
+        try await client.move(saved.id, folder: nil)
+        try await client.trash(saved.id); try await client.trash(folder.id)
+    }
+
     @Test func fileLifecycle() async throws {
         let address = try #require(ProcessInfo.processInfo.environment["ZENBEEL_MOBILE_URL"], "Integration server is required")
         let client = try LibraryClient(address: address)

@@ -18,11 +18,15 @@ import org.zenbeel.core.InputRules
 import org.zenbeel.core.Library
 import org.zenbeel.core.LibraryClient
 import org.zenbeel.core.LibraryItem
+import org.zenbeel.core.UploadPhase
+import org.zenbeel.core.UploadRequest
+import org.zenbeel.core.UploadSession
 
 class LibraryModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("workspace", 0)
     var address by mutableStateOf(preferences.getString("url", "http://127.0.0.1:7140")!!)
     private var client = LibraryClient(address)
+    val uploads = UploadSession()
     var library by mutableStateOf<Library?>(null)
     var error by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
@@ -37,7 +41,7 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
         if (destination != "settings") refresh()
     }
     fun connect() {
-        if (busy) return
+        if (busy || uploads.hasPending) return
         try {
             client = LibraryClient(address)
             preferences.edit { putString("url", address) }
@@ -56,9 +60,38 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
         }
     }
     fun createFolder(name: String) = perform { it.createFolder(name) }
-    fun upload(name: String, bytes: ByteArray) {
-        val destination = folder
-        perform { it.upload(name, bytes, destination) }
+    fun upload(name: String, bytes: ByteArray): Boolean {
+        if (busy || uploads.hasPending) return false
+        val request = try { UploadRequest(name, bytes, folder) }
+        catch (failure: Exception) { error = failure.message; return false }
+        val destination = library?.parent?.name ?: "All files"
+        performUpload { uploads.submit(it, request, destination) }
+        return true
+    }
+    private fun performUpload(operation: suspend (LibraryClient) -> Boolean) {
+        if (busy) return
+        val api = client
+        busy = true; error = null
+        viewModelScope.launch {
+            try {
+                if (operation(api)) {
+                    try { library = api.library(folder, search, section == "trash") }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { error = "Saved, but the library could not refresh. Use Refresh to update the list." }
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { error = failure.message }
+            finally { busy = false }
+        }
+    }
+    fun retryUpload() {
+        if (uploads.state.value.phase == UploadPhase.FAILED) performUpload { uploads.retry() }
+    }
+    fun discardUpload() {
+        if (uploads.state.value.phase == UploadPhase.FAILED) perform { uploads.discard() }
+    }
+    fun dismissUpload() {
+        if (uploads.dismiss()) activity("upload_dismiss")
     }
     fun rename(item: LibraryItem, name: String) = perform { it.rename(item.id, name) }
     fun move(item: LibraryItem, destination: String?) = perform { it.move(item.id, destination) }
@@ -66,9 +99,11 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
     fun restore(item: LibraryItem) = perform { it.restore(item.id) }
     fun open(item: LibraryItem) { activity("open_item"); folder = item.id; search = ""; refresh() }
     fun importFile(uri: Uri) {
+        if (busy || uploads.hasPending) return
         val resolver = getApplication<Application>().contentResolver
         val destination = folder
-        perform { api ->
+        val label = library?.parent?.name ?: "All files"
+        performUpload { api ->
             val (name, bytes) = withContext(Dispatchers.IO) {
                 var name = "Import-${System.currentTimeMillis()}.bin"
                 resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
@@ -90,7 +125,7 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
                 }
                 name to bytes
             }
-            api.upload(name, bytes, destination)
+            uploads.submit(api, UploadRequest(name, bytes, destination), label)
         }
     }
     fun download(item: LibraryItem) {

@@ -24,6 +24,7 @@ import ZenbeelKit
     @Published var address: String
     @Published var share: SharePayload?
     private var client: LibraryClient
+    let uploads = UploadSession()
 
     init() {
         let arguments = ProcessInfo.processInfo.arguments
@@ -41,7 +42,7 @@ import ZenbeelKit
     }
     func refresh() { perform { _ in } }
     func connect() {
-        guard !busy else { return }
+        guard !busy, !uploads.hasPending else { return }
         do {
             client = try LibraryClient(address: address)
             UserDefaults.standard.set(address, forKey: "workspace")
@@ -62,9 +63,35 @@ import ZenbeelKit
         }
     }
     func createFolder(_ name: String) { perform { try await $0.createFolder(name) } }
-    func upload(_ name: String, data: Data) {
-        let destination = folder
-        perform { try await $0.upload(name: name, bytes: data, folder: destination) }
+    @discardableResult func upload(_ name: String, data: Data) -> Bool {
+        guard !busy, !uploads.hasPending else { return false }
+        do {
+            let request = try UploadRequest(name: name, bytes: data, folder: folder)
+            let destination = library?.parent?.name ?? "All files"
+            performUpload { await self.uploads.submit(client: $0, request: request, destination: destination) }
+            return true
+        } catch { self.error = error.localizedDescription; return false }
+    }
+    private func performUpload(_ operation: @escaping @MainActor (LibraryClient) async -> Bool) {
+        guard !busy else { return }
+        let api = client
+        busy = true; error = nil
+        Task {
+            defer { busy = false }
+            if await operation(api) {
+                do { library = try await api.library(folder: folder, search: search, trash: section == "trash") }
+                catch { self.error = "Saved, but the library could not refresh. Use Refresh to update the list." }
+            }
+        }
+    }
+    func retryUpload() {
+        if uploads.state.phase == .failed { performUpload { _ in await self.uploads.retry() } }
+    }
+    func discardUpload() {
+        if uploads.state.phase == .failed { perform { _ in _ = await self.uploads.discard() } }
+    }
+    func dismissUpload() {
+        if uploads.dismiss() { activity("upload_dismiss") }
     }
     func rename(_ item: ZenbeelKit.LibraryItem, name: String) { perform { try await $0.rename(item.id, name: name) } }
     func move(_ item: ZenbeelKit.LibraryItem, folder: String?) { perform { try await $0.move(item.id, folder: folder) } }
@@ -75,6 +102,7 @@ import ZenbeelKit
         if item.isFolder && section != "trash" { folder = item.id; search = ""; refresh() }
     }
     func importFile(_ url: URL) {
+        guard !busy, !uploads.hasPending else { return }
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         do {

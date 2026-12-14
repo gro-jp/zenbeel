@@ -7,6 +7,39 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LibraryIntegrationTest {
+    @Test fun lostResponseRetryKeepsOneFileAndItsOriginalReceipt() = runBlocking {
+        val address = requireNotNull(System.getenv("ZENBEEL_MOBILE_URL"))
+        val network = UrlTransport()
+        var lost = false
+        val keys = mutableListOf<String?>()
+        val client = LibraryClient(address, HttpTransport { request ->
+            val response = network.send(request)
+            if (request.url.path == "/api/v1/files" && response.status == 200) {
+                keys += request.headers["Idempotency-Key"]
+                if (!lost) { lost = true; throw java.io.IOException("Successful response was lost") }
+            }
+            response
+        })
+        val prefix = "KotlinRetry-${UUID.randomUUID()}"
+        client.createFolder(prefix)
+        val folder = client.library().folders.first { it.name == prefix }
+        val bytes = byteArrayOf(0, -1, 10, 42, 99)
+        val request = UploadRequest("$prefix.bin", bytes, folder.id)
+        val session = UploadSession()
+        assertFalse(session.submit(client, request, folder.name))
+        assertTrue(session.hasPending)
+        val saved = client.library(folder = folder.id).items.single { it.name == request.name }
+        assertTrue(session.retry())
+        assertEquals(saved, session.state.value.receipt)
+        assertEquals(listOf(request.id, request.id), keys)
+        assertEquals(1, client.library(folder = folder.id).items.size)
+        client.rename(saved.id, "$prefix-renamed.bin")
+        assertEquals(saved, client.upload(request))
+        assertEquals("$prefix-renamed.bin", client.library(folder = folder.id).items.single().name)
+        assertArrayEquals(bytes, client.download(saved.id))
+        client.move(saved.id, null); client.trash(saved.id); client.trash(folder.id)
+    }
+
     @Test fun fileLifecycle() = runBlocking {
         val address = requireNotNull(System.getenv("ZENBEEL_MOBILE_URL")) { "Integration server is required" }
         val client = LibraryClient(address)

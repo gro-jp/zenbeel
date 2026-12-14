@@ -42,7 +42,7 @@ appId: org.zenbeel.app
 - tapOn:
     id: search_input
     enabled: true
-- eraseText
+# Entering Library or Trash resets the search field.
 - inputText: ${NOTE_NAME}
 - runFlow:
     when:
@@ -68,7 +68,7 @@ appId: org.zenbeel.app
 - tapOn:
     id: search_input
     enabled: true
-- eraseText
+# Entering Library or Trash resets the search field.
 - inputText: ${NOTE_NAME}
 - runFlow:
     when:
@@ -94,7 +94,7 @@ appId: org.zenbeel.app
 - tapOn:
     id: search_input
     enabled: true
-- eraseText
+# Entering Library or Trash resets the search field.
 - inputText: ${NOTE_NAME}
 - runFlow:
     when:
