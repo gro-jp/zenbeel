@@ -146,7 +146,7 @@ class UploadSession(private val journal: UploadJournal, private val clientFactor
             if (current.value.phase != UploadPhase.SAVED || !current.value.cleanupPending) return false
             val client = pending?.client
             val removed = clearSavedLocked()
-            if (removed) client?.activity("upload_cleanup")
+            client?.activity("upload_cleanup")
             return removed
         } finally { mutex.unlock() }
     }
@@ -160,6 +160,7 @@ class UploadSession(private val journal: UploadJournal, private val clientFactor
             catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) {
                 current.value = current.value.copy(message = "The local copy could not be removed. It was kept; try again after unlocking your device or freeing storage.")
+                client?.activity("upload_discard")
                 return false
             }
             pending = null; current.value = UploadState(); loaded = true

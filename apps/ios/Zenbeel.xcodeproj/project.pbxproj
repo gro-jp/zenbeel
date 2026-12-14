@@ -11,10 +11,13 @@
 		5BFB3A35E588621A8CD8A7DD /* UploadStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16D4A031A9F7221356EA2179 /* UploadStatusView.swift */; };
 		712743AE2796D2F16EA6786D /* ImportExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB5878F5D86200055D31DDEB /* ImportExport.swift */; };
 		73D371ECBC82F51DE54C74C6 /* ZenbeelApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E18D1CD2E9462F059AC0FBD /* ZenbeelApp.swift */; };
+		7D1BAC1A1704AC07829EEF81 /* UploadKeychainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60E59976CACCD68939C249E7 /* UploadKeychainTests.swift */; };
 		95DFEB1F6E27B030322C9855 /* ImportExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 527DD5A08CA80D1D5E598180 /* ImportExportTests.swift */; };
 		96CA814158E69005EB1FF383 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E29EB4417EB99396091EBE2B /* LibraryView.swift */; };
 		9E42FAC6542E0F467C8BDC64 /* ZenbeelKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5E8A16C2AF9D2A54A711539B /* ZenbeelKit */; };
+		CD4B7C9ADFA59EF1F2D934DF /* UploadStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7CCD06C2DFE0004CB484B7B /* UploadStorage.swift */; };
 		CE7B24F5FA6B4FCC8DD87C82 /* LibraryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E7F85CC346A49B625BDB0C1 /* LibraryUITests.swift */; };
+		D1467472CFA9038CCF55CB68 /* ThirdParty in Resources */ = {isa = PBXBuildFile; fileRef = 74B340EE25B7DD1A4186AA0C /* ThirdParty */; };
 		FE3F5086F5E03A5E1845BBB6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1FB413DAF33BF39A7FD4195D /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -42,11 +45,14 @@
 		4E18D1CD2E9462F059AC0FBD /* ZenbeelApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZenbeelApp.swift; sourceTree = "<group>"; };
 		51E0D7537EFE76E00A1863A9 /* ZenbeelTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ZenbeelTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		527DD5A08CA80D1D5E598180 /* ImportExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportExportTests.swift; sourceTree = "<group>"; };
+		60E59976CACCD68939C249E7 /* UploadKeychainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UploadKeychainTests.swift; sourceTree = "<group>"; };
 		7367BF04F9A438E705C6D973 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		74B340EE25B7DD1A4186AA0C /* ThirdParty */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ThirdParty; path = Zenbeel/ThirdParty; sourceTree = SOURCE_ROOT; };
 		89B0F9056CEF25C165218164 /* Zenbeel.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Zenbeel.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8E7F85CC346A49B625BDB0C1 /* LibraryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryUITests.swift; sourceTree = "<group>"; };
 		A6BAEB434F4CAB7E8581D71B /* UploadReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UploadReviewView.swift; sourceTree = "<group>"; };
 		B5EF891714F8ED5BFCDD1EF8 /* ZenbeelUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ZenbeelUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7CCD06C2DFE0004CB484B7B /* UploadStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UploadStorage.swift; sourceTree = "<group>"; };
 		E29EB4417EB99396091EBE2B /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		FB5878F5D86200055D31DDEB /* ImportExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportExport.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -75,6 +81,7 @@
 			isa = PBXGroup;
 			children = (
 				527DD5A08CA80D1D5E598180 /* ImportExportTests.swift */,
+				60E59976CACCD68939C249E7 /* UploadKeychainTests.swift */,
 			);
 			path = ZenbeelTests;
 			sourceTree = "<group>";
@@ -82,6 +89,7 @@
 		5F2B4C3B7D11891950C54EE9 = {
 			isa = PBXGroup;
 			children = (
+				74B340EE25B7DD1A4186AA0C /* ThirdParty */,
 				C3A184808D1C43E4F81A1517 /* Packages */,
 				B4512527473AA988ECA8BD61 /* Zenbeel */,
 				5AF3FA94A51B2D92805E5886 /* ZenbeelTests */,
@@ -99,6 +107,7 @@
 				E29EB4417EB99396091EBE2B /* LibraryView.swift */,
 				A6BAEB434F4CAB7E8581D71B /* UploadReviewView.swift */,
 				16D4A031A9F7221356EA2179 /* UploadStatusView.swift */,
+				B7CCD06C2DFE0004CB484B7B /* UploadStorage.swift */,
 				4E18D1CD2E9462F059AC0FBD /* ZenbeelApp.swift */,
 			);
 			path = Zenbeel;
@@ -232,6 +241,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				FE3F5086F5E03A5E1845BBB6 /* Assets.xcassets in Resources */,
+				D1467472CFA9038CCF55CB68 /* ThirdParty in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -246,6 +256,7 @@
 				96CA814158E69005EB1FF383 /* LibraryView.swift in Sources */,
 				594CB6EA59DB85A8B6BE9B9D /* UploadReviewView.swift in Sources */,
 				5BFB3A35E588621A8CD8A7DD /* UploadStatusView.swift in Sources */,
+				CD4B7C9ADFA59EF1F2D934DF /* UploadStorage.swift in Sources */,
 				73D371ECBC82F51DE54C74C6 /* ZenbeelApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -263,6 +274,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				95DFEB1F6E27B030322C9855 /* ImportExportTests.swift in Sources */,
+				7D1BAC1A1704AC07829EEF81 /* UploadKeychainTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -350,7 +362,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -365,7 +377,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.0.6;
+				MARKETING_VERSION = 0.0.7;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -412,7 +424,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -433,7 +445,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.0.6;
+				MARKETING_VERSION = 0.0.7;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

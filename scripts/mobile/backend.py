@@ -28,6 +28,12 @@ def free_port():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0)); return sock.getsockname()[1]
 
+def use_native_postgres():
+    requested = os.environ.get('ZENBEEL_NATIVE_POSTGRES') == '1'
+    if requested and platform.system() != 'Darwin':
+        raise ValueError('The Homebrew PostgreSQL fixture requires macOS')
+    return platform.system() == 'Darwin' and (requested or os.environ.get('GITHUB_ACTIONS') == 'true')
+
 def collector(state, port):
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -45,7 +51,7 @@ def start(state, port):
     if metadata.exists(): raise SystemExit('This fixture already has an owner; stop it before starting a new workspace.')
     database = 'zb_mobile_' + uuid.uuid4().hex
     owner = {'database': database, 'pids': [], 'state': str(state)}
-    native_postgres = platform.system() == 'Darwin' and os.environ.get('GITHUB_ACTIONS') == 'true'
+    native_postgres = use_native_postgres()
     if native_postgres:
         prefix = subprocess.check_output(['brew', '--prefix', 'postgresql@17'], text=True).strip()
         binary = Path(prefix) / 'bin'
@@ -56,6 +62,7 @@ def start(state, port):
         run(str(binary / 'pg_ctl'), '-D', str(data), '-l', str(state / 'postgres.log'), '-o', f'-h 127.0.0.1 -p {pg_port} -k {state}', '-w', 'start')
         run(str(binary / 'createdb'), '-h', '127.0.0.1', '-p', str(pg_port), '-U', 'zenbeel', database)
         owner['postgres'] = str(binary / 'pg_ctl')
+        owner['postgres_port'] = pg_port
         database_url = f'postgres://zenbeel@127.0.0.1:{pg_port}/{database}'
     else:
         run('docker', 'compose', '-f', str(ROOT / 'deploy/compose.yaml'), 'up', '-d', '--wait', '--wait-timeout', '300')
@@ -65,6 +72,7 @@ def start(state, port):
     # A recording OTLP receiver works on macOS runners without Docker. Linux also
     # tests ClickStack ingestion in the Rust/HARM and deployment acceptance lanes.
     otlp_port = free_port()
+    owner['otlp_port'] = otlp_port
     with (state / 'collector.log').open('a') as log:
         process = subprocess.Popen([sys.executable, __file__, 'collector', '--state', str(state), '--port', str(otlp_port)], stdout=log, stderr=log, start_new_session=True)
     owner['pids'].append(process.pid)
@@ -74,7 +82,9 @@ def start(state, port):
     owner['pids'].append(process.pid)
     metadata.write_text(json.dumps(owner)); metadata.chmod(0o600)
     base = f'http://127.0.0.1:{port}'
-    (state / 'backend.env').write_text(f'export ZENBEEL_MOBILE_URL={shlex.quote(base)}\nexport ZENBEEL_MOBILE_STATE={shlex.quote(str(state))}\n')
+    environment = state / 'backend.env'
+    environment.write_text(f'export ZENBEEL_MOBILE_URL={shlex.quote(base)}\nexport ZENBEEL_MOBILE_STATE={shlex.quote(str(state))}\nexport ZENBEEL_TEST_DATABASE_URL={shlex.quote(database_url)}\nexport ZENBEEL_TEST_OTLP_ENDPOINT=http://127.0.0.1:{otlp_port}\n')
+    environment.chmod(0o600)
     for _ in range(120):
         if process.poll() is not None: raise SystemExit('Mobile fixture server exited; inspect server.log')
         try:

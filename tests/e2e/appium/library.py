@@ -160,11 +160,36 @@ class NativeLibraryTests(unittest.TestCase):
         self.driver.terminate_app('org.zenbeel.app')
         self.driver.activate_app('org.zenbeel.app')
 
+    def journal_directory(self):
+        if PLATFORM == 'android': return 'no_backup/pending-upload-v1'
+        container = subprocess.check_output(['xcrun', 'simctl', 'get_app_container', os.environ['ZENBEEL_DEVICE'], 'org.zenbeel.app', 'data'], text=True).strip()
+        return Path(container) / 'Library/Application Support/pending-upload-v1'
+
+    def device_command(self, *args, **kwargs):
+        adb = str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb')
+        return subprocess.run([adb, '-s', os.environ['ZENBEEL_DEVICE'], 'exec-out', 'run-as', 'org.zenbeel.app', *args], check=True, timeout=15, **kwargs)
+
+    def encrypted_record(self):
+        if PLATFORM == 'ios': return (self.journal_directory() / 'pending.enc').read_bytes()
+        return self.device_command('cat', self.journal_directory() + '/pending.enc', capture_output=True).stdout
+
+    def write_encrypted_record(self, encrypted):
+        if PLATFORM == 'ios': (self.journal_directory() / 'pending.enc').write_bytes(encrypted)
+        else: self.device_command('tee', self.journal_directory() + '/pending.enc', input=encrypted, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    def journal_permissions(self, mode):
+        assert mode in {0o500, 0o700}
+        if PLATFORM == 'ios': self.journal_directory().chmod(mode)
+        else: self.device_command('chmod', format(mode, 'o'), self.journal_directory(), capture_output=True)
+
     def test_upload_retry_preserves_a_committed_file_and_workspace(self):
         name = 'Retry-' + uuid.uuid4().hex[:10] + '.txt'
         content = 'Saved once despite a lost response.'
         with self.fault_workspace() as proxy:
             self.save_note(name, content); self.upload_status('Upload not confirmed')
+            encrypted = self.encrypted_record()
+            self.assertNotIn(content.encode(), encrypted)
+            self.assertNotIn(name.encode(), encrypted)
             self.assertFalse(self.element('new_note').is_enabled())
             self.tap('discard_upload'); self.tap('cancel_discard_upload')
             self.assertTrue(self.element('retry_upload').is_enabled())
@@ -190,6 +215,73 @@ class NativeLibraryTests(unittest.TestCase):
             with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/files/' + items[0]['id'] + '/download', timeout=5) as response:
                 self.assertEqual(response.read(), content.encode())
             self.driver.save_screenshot(str(Path('artifacts/mobile') / f'appium-{PLATFORM}-upload-retry.png'))
+
+    def test_corrupt_recovery_is_visible_and_keeps_the_original_copy(self):
+        name = 'Recovery-' + uuid.uuid4().hex[:10] + '.txt'
+        with self.fault_workspace() as proxy:
+            self.save_note(name, 'Recover this exact copy.'); self.upload_status('Upload not confirmed')
+            original = self.encrypted_record(); saved = self.items(name)
+            corrupted = original[:-1] + bytes([original[-1] ^ 1])
+            self.driver.terminate_app('org.zenbeel.app')
+            self.write_encrypted_record(corrupted)
+            self.driver.activate_app('org.zenbeel.app')
+            self.upload_status('Upload recovery unavailable')
+            self.assertFalse(self.element('new_note').is_enabled())
+            self.assertFalse(self.has_element('retry_upload'))
+            self.tap('retry_recovery')
+            self.wait.until(lambda _: self.element('retry_recovery').is_enabled())
+            self.upload_status('Upload recovery unavailable')
+            self.assertEqual(self.encrypted_record(), corrupted)
+            self.assertEqual(len(proxy.uploads), 1)
+            self.write_encrypted_record(original)
+            self.tap('retry_recovery'); self.upload_status('Upload not confirmed')
+            self.assertEqual(self.encrypted_record(), original)
+            self.assertEqual(len(proxy.uploads), 1, 'Unlocking recovery must not send an upload')
+            self.tap('discard_upload'); self.tap('confirm_discard_upload')
+            self.wait.until(lambda _: not self.has_element('upload_status') and self.element('new_note').is_enabled())
+            self.assertEqual(self.items(name), saved)
+
+    def test_unwritable_storage_prevents_transmission_and_explicit_retry_recovers(self):
+        name = 'Storage-' + uuid.uuid4().hex[:10] + '.txt'
+        with self.fault_workspace() as proxy:
+            self.journal_permissions(0o500)
+            try:
+                self.save_note(name, 'Wait for durable storage.'); self.upload_status('Upload not confirmed')
+                self.assertIn('No upload was sent', self.element('upload_message').text)
+                self.assertEqual(proxy.uploads, [])
+                self.assertEqual(self.items(name), [])
+            finally: self.journal_permissions(0o700)
+            self.tap('retry_upload'); self.upload_status('Upload not confirmed')
+            self.assertEqual(len(proxy.uploads), 1)
+            self.tap('retry_upload'); self.upload_status('Saved')
+            self.assertEqual(len(proxy.uploads), 2)
+            self.assertEqual(proxy.uploads[0]['key'], proxy.uploads[1]['key'])
+            self.assertEqual(len(self.items(name)), 1)
+
+    def test_saved_file_stays_saved_when_removing_the_local_copy_fails(self):
+        name = 'Cleanup-' + uuid.uuid4().hex[:10] + '.txt'
+        with self.fault_workspace(fault='response_pause') as proxy:
+            self.save_note(name, 'Already saved; do not upload again.')
+            self.assertTrue(proxy.committed.wait(10), 'The server must save before its response is released')
+            try:
+                self.journal_permissions(0o500)
+                proxy.release_response.set()
+                self.upload_status('Saved')
+                self.assertFalse(self.element('new_note').is_enabled())
+                self.assertFalse(self.has_element('retry_upload'))
+                self.tap('cleanup_upload')
+                self.wait.until(lambda _: self.element('cleanup_upload').is_enabled())
+                self.upload_status('Saved')
+                self.assertEqual(len(proxy.uploads), 1)
+            finally:
+                self.journal_permissions(0o700)
+                proxy.release_response.set()
+            self.tap('cleanup_upload')
+            self.wait.until(lambda _: self.element('new_note').is_enabled())
+            self.upload_status('Saved')
+            self.assertFalse(self.has_element('cleanup_upload'))
+            self.assertEqual(len(proxy.uploads), 1)
+            self.assertEqual(len(self.items(name)), 1)
 
     def test_discarding_an_unconfirmed_copy_does_not_delete_a_saved_file(self):
         name = 'Discard-' + uuid.uuid4().hex[:10] + '.txt'

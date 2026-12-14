@@ -21,13 +21,15 @@ class UploadFaultServer:
                 or target.path not in {'', '/'} or target.query or target.fragment
                 or (target.port is not None and not 1 <= target.port <= 65535)):
             raise ValueError('Acceptance faults require an owned loopback workspace')
-        if fault not in {'response', 'refresh'}: raise ValueError('Unknown acceptance fault')
+        if fault not in {'response', 'refresh', 'response_pause'}: raise ValueError('Unknown acceptance fault')
         self.upstream = upstream.rstrip('/')
         self.fault = fault
         self.uploads = []
         self.injected = False
         self.lock = threading.Lock()
         self.library_connected = threading.Event()
+        self.committed = threading.Event()
+        self.release_response = threading.Event()
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -72,13 +74,18 @@ class UploadFaultServer:
                 if self.command == 'GET' and path == '/api/v1/items' and status == 200:
                     owner.library_connected.set()
                 lost = False
+                pause = False
                 if self.command == 'POST' and path == '/api/v1/files':
                     receipt = json.loads(result) if status == 200 else None
                     with owner.lock:
                         owner.uploads.append({'key': self.headers.get('Idempotency-Key'),
                                               'digest': hashlib.sha256(body).hexdigest(), 'receipt': receipt})
                         lost = receipt is not None and owner.fault == 'response' and not owner.injected
-                        if lost: owner.injected = True
+                        pause = receipt is not None and owner.fault == 'response_pause' and not owner.injected
+                        if lost or pause: owner.injected = True
+                        if receipt is not None: owner.committed.set()
+                if pause and not owner.release_response.wait(25):
+                    self.respond(504, b'{"error":"The acceptance response barrier timed out."}'); return
                 if lost:
                     self.respond(504, b'{"error":"The upload response was interrupted. Choose Retry to check its result."}')
                 else: self.respond(status, result, content_type)
@@ -96,4 +103,5 @@ class UploadFaultServer:
         self.worker.start(); return self
 
     def __exit__(self, *_):
+        self.release_response.set()
         self.server.shutdown(); self.server.server_close(); self.worker.join(timeout=5)

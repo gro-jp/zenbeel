@@ -152,4 +152,21 @@ private struct JournalFixture {
         #expect((attributes[.size] as! Int) <= RetainedUpload.maxEncryptedBytes)
         #expect(try await FileUploadJournal(directory: root, cipher: cipher()).load()?.request.persistenceBytes == source.request.persistenceBytes)
     }
+
+    @Test func realFilesystemPermissionsPreventPublicationAndRemoval() async throws {
+        let fixture = JournalFixture(); let root = fixture.root
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path); fixture.remove() }
+        let journal = FileUploadJournal(directory: root, cipher: cipher()); let source = try upload()
+        _ = try await journal.load()
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: root.path)
+        await #expect(throws: (any Error).self) { try await journal.save(source) }
+        #expect(try FileManager.default.attributesOfItem(atPath: root.path)[.posixPermissions] as? Int == 0o500)
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("pending.enc").path))
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
+        try await journal.save(source)
+        let retained = try Data(contentsOf: root.appendingPathComponent("pending.enc"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: root.path)
+        await #expect(throws: (any Error).self) { try await journal.clear(requestID: source.request.id) }
+        #expect(try Data(contentsOf: root.appendingPathComponent("pending.enc")) == retained)
+    }
 }

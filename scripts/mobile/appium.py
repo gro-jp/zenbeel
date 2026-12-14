@@ -12,8 +12,9 @@ root = Path(__file__).resolve().parents[2]
 diagnostics = root / 'artifacts/mobile'
 diagnostics.mkdir(parents=True, exist_ok=True)
 port = os.environ.get('ZENBEEL_APPIUM_PORT', '4723')
+driver = {'ios': 'xcuitest', 'android': 'uiautomator2'}[os.environ['ZENBEEL_MOBILE_PLATFORM']]
 with (diagnostics / ('appium-' + os.environ['ZENBEEL_MOBILE_PLATFORM'] + '.log')).open('w') as log:
-    server = subprocess.Popen([os.environ['ZENBEEL_APPIUM'], '--address', '127.0.0.1', '--port', port, '--log-timestamp', '--log-no-colors'], stdout=log, stderr=log)
+    server = subprocess.Popen([os.environ['ZENBEEL_APPIUM'], '--address', '127.0.0.1', '--port', port, '--use-drivers', driver, '--log-timestamp', '--log-no-colors'], stdout=log, stderr=log)
     try:
         for _ in range(120):
             if server.poll() is not None: raise RuntimeError('Appium exited during startup')

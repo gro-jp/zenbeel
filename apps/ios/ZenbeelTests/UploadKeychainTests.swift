@@ -26,7 +26,7 @@ import ZenbeelKit
         let encrypted = try Data(contentsOf: directory.appendingPathComponent("pending.enc"))
         let reopened = FileUploadJournal(directory: directory, cipher: EnvelopeUploadCipher(keyProvider: KeychainUploadKeyProvider(service: service)))
         let recovered = try await reopened.load()
-        XCTAssertEqual(try recovered?.encode(), original.encode())
+        XCTAssertEqual(try recovered?.encode(), try original.encode())
         XCTAssertEqual(SecItemDelete(query as CFDictionary), errSecSuccess)
         do { _ = try await reopened.load(); XCTFail("A missing key must block recovery") } catch {}
         XCTAssertEqual(SecItemCopyMatching(query as CFDictionary, nil), errSecItemNotFound)

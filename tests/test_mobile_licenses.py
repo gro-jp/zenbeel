@@ -4,6 +4,9 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+import hashlib
+import json
+import zipfile
 from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('mobile_licenses', Path(__file__).resolve().parents[1] / 'scripts/mobile/licenses.py')
@@ -36,5 +39,22 @@ class MobileLicenseTests(unittest.TestCase):
         for name in ['GPL-3.0', 'LGPL-2.1', 'AGPL', 'SSPL', 'BUSL-1.1', 'Proprietary', 'Custom terms', '']:
             with self.assertRaises(ValueError): licenses.license_from_pom(self.pom(name))
         with self.assertRaises(ValueError): licenses.license_from_pom(b'<project/>')
+
+    def test_distributed_apk_must_contain_its_reviewed_inventory_and_notices(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); resources = root / 'notices'; resources.mkdir()
+            notice = b'MIT License\nCopyright upstream\nPreserved permission notice.'
+            inventory = json.dumps([{'coordinate': 'example:library:1', 'license': 'MIT', 'notices': [
+                {'file': 'example/LICENSE', 'sha256': hashlib.sha256(notice).hexdigest()}]}]).encode()
+            (resources / 'inventory.json').write_bytes(inventory)
+            for include in [False, True]:
+                package = root / 'app.apk'
+                with zipfile.ZipFile(package, 'w') as apk:
+                    apk.writestr('assets/third-party/inventory.json', inventory)
+                    if include: apk.writestr('assets/third-party/example/LICENSE', notice)
+                with zipfile.ZipFile(package) as apk:
+                    if include: licenses.verify_apk_notices(apk, resources)
+                    else:
+                        with self.assertRaises(ValueError): licenses.verify_apk_notices(apk, resources)
 
 if __name__ == '__main__': unittest.main()

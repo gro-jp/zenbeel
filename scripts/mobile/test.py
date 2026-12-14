@@ -88,8 +88,8 @@ def suite(name):
     log = ROOT / 'artifacts/mobile' / (name + '.log')
     device = os.environ.get('ZENBEEL_DEVICE')
     if name in ['ios-unit', 'ios-integration']:
-        selected = 'ClientTests|PNGPrivacyTests|UploadTests|UploadDraftTests' if name == 'ios-unit' else 'LibraryIntegrationTests'
-        text = command(['swift', 'test', '--package-path', 'apps/ios/ZenbeelKit', '--filter', selected], log)
+        selection = ['--skip', 'LibraryIntegrationTests'] if name == 'ios-unit' else ['--filter', 'LibraryIntegrationTests']
+        text = command(['swift', 'test', '--package-path', 'apps/ios/ZenbeelKit', *selection], log)
         if not re.search(r'Test run with [1-9][0-9]* tests?', text): raise SystemExit('No Swift tests were discovered')
     elif name in ['android-unit', 'android-integration']:
         task = 'test' if name == 'android-unit' else 'integrationTest'

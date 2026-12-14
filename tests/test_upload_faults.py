@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """The acceptance fault must lose a real successful response, not fake a save."""
 import importlib.util
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -70,6 +71,22 @@ class UploadFaultTests(unittest.TestCase):
             failure.exception.close()
             with urllib.request.urlopen(proxy.address + '/api/v1/items', timeout=5) as response: self.assertEqual(response.status, 200)
             self.assertEqual(len(self.calls), 1)
+
+    def test_successful_response_can_wait_for_a_device_storage_failure(self):
+        with faults.UploadFaultServer(self.address, fault='response_pause') as proxy:
+            def send():
+                with self.upload(proxy) as response: return response.status, json.load(response)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                response = pool.submit(send)
+                try:
+                    self.assertTrue(proxy.committed.wait(2), 'Only a confirmed upstream receipt releases this barrier')
+                    self.assertEqual(len(self.calls), 1)
+                    self.assertFalse(response.done(), 'The app must still be waiting while storage becomes unwritable')
+                    self.assertEqual(proxy.uploads[0]['receipt']['id'], 'saved-on-server')
+                finally: proxy.release_response.set()
+                self.assertEqual(response.result(timeout=5), (200, {'id': 'saved-on-server'}))
+            self.assertTrue(proxy.injected)
+            self.assertEqual(len(proxy.uploads), 1)
 
     def test_connection_requires_a_successful_library_read_through_the_proxy(self):
         with faults.UploadFaultServer(self.address) as proxy:

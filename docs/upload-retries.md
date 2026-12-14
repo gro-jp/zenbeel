@@ -56,17 +56,9 @@ the completion event includes whether it replayed a receipt.
 
 ## Clients and installation
 
-The v0.0.5 native previews use this contract for explicit **Retry**, with one
-pending upload retained in memory while the app remains open. The request keeps
-its original workspace, bytes, name and folder. Clients check the capability
-before every attempt, including a bounded CSRF-token refresh, and reject an
-invalid success receipt. They do not automatically retry connection failures.
+The v0.0.7 native previews use this contract for explicit **Retry**, retaining one encrypted request across app termination. The request keeps its original workspace, bytes, name, folder and UUID. Clients check the capability before every attempt, including a bounded CSRF-token refresh, and reject an invalid success receipt. Reopening never starts an upload automatically.
 
-A confirmed receipt produces **Saved** independently of a later library refresh.
-**Discard local copy** forgets only the in-memory request, after confirmation;
-it never deletes a server file. Closing or terminating the app loses an
-unconfirmed local copy. Background sync and persistent offline drafts are not
-implemented. See the [mobile guide](mobile.md) for device acceptance and limits.
+The local journal must become durable before any file is transmitted. A confirmed receipt produces **Saved** independently of later refresh or cleanup failures. **Remove local copy** retries cleanup without another file upload. **Discard local copy** removes the retained request only after confirmation; it never deletes a server file. Missing device keys and damaged records block replacement and require explicit recovery or discard. Background sync and recovery of unfinished review/scanner drafts remain future work. See [native upload recovery](upload-recovery.md) and the [mobile guide](mobile.md) for details and limits.
 
 The additive migration creates `upload_receipts` without changing existing item
 columns or data. Normal startup applies it automatically in native, Docker and

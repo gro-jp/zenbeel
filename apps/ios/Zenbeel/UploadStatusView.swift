@@ -6,23 +6,43 @@ struct UploadStatusView: View {
     let state: UploadState
     @ObservedObject var model: LibraryModel
     @State private var confirmingDiscard = false
+    private var title: String {
+        switch state.phase {
+        case .idle: ""
+        case .uploading: "Uploading"
+        case .failed: "Upload not confirmed"
+        case .blocked: "Upload recovery unavailable"
+        case .saved: "Saved"
+        }
+    }
     var body: some View {
         if state.phase != .idle {
             VStack(alignment: .leading, spacing: 5) {
-                Text(state.phase == .uploading ? "Uploading" : state.phase == .failed ? "Upload not confirmed" : "Saved")
+                Text(title)
                     .font(.headline).accessibilityIdentifier("upload_status")
-                Text("\(state.name) · \(state.destination)").font(.subheadline).lineLimit(1)
+                if !state.name.isEmpty { Text("\(state.name) · \(state.destination)").font(.subheadline).lineLimit(1) }
                 if state.phase == .uploading { ProgressView().frame(maxWidth: .infinity, alignment: .leading) }
-                if state.phase == .failed {
-                    Text(state.message ?? "Check the connection and choose Retry.").font(.caption)
-                    Text("Keep the app open to retry.").font(.caption).foregroundStyle(.secondary)
+                if let message = state.message { Text(message).font(.caption).accessibilityIdentifier("upload_message") }
+                if state.phase == .failed || state.phase == .blocked {
+                    if state.phase == .failed {
+                        Text(state.durable ? "Saved on this device. You can close the app and retry later." : "Keep the app open until the local copy can be saved.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     HStack {
-                        Button("Retry") { model.retryUpload() }.buttonStyle(.borderedProminent).accessibilityIdentifier("retry_upload")
+                        if state.phase == .blocked {
+                            Button("Retry recovery") { model.recoverUpload(retry: true) }.buttonStyle(.borderedProminent).accessibilityIdentifier("retry_recovery")
+                        } else {
+                            Button("Retry") { model.retryUpload() }.buttonStyle(.borderedProminent).accessibilityIdentifier("retry_upload")
+                        }
                         Button("Discard local copy") { confirmingDiscard = true }.accessibilityIdentifier("discard_upload")
                     }.disabled(model.busy)
                 }
                 if state.phase == .saved {
-                    Button("Dismiss") { model.dismissUpload() }.accessibilityIdentifier("dismiss_upload").disabled(model.busy)
+                    if state.cleanupPending {
+                        Button("Remove local copy") { model.cleanupUpload() }.accessibilityIdentifier("cleanup_upload").disabled(model.busy)
+                    } else {
+                        Button("Dismiss") { model.dismissUpload() }.accessibilityIdentifier("dismiss_upload").disabled(model.busy)
+                    }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 .background(.background, in: RoundedRectangle(cornerRadius: 14)).padding(.horizontal).padding(.vertical, 8)

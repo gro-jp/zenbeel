@@ -154,7 +154,7 @@ public struct UploadState: Sendable {
         operating = true; defer { operating = false }
         let client = pending?.client
         let removed = await clearSavedLocked()
-        if removed { await client?.activity("upload_cleanup") }
+        await client?.activity("upload_cleanup")
         return removed
     }
     public func discard() async -> Bool {
@@ -164,6 +164,7 @@ public struct UploadState: Sendable {
         do { try await journal.clear(requestID: pending?.record.request.id) }
         catch {
             update(state.phase, message: "The local copy could not be removed. It was kept; try again after unlocking your device or freeing storage.")
+            await client?.activity("upload_discard")
             return false
         }
         pending = nil; state = UploadState(); loaded = true

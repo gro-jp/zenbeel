@@ -21,19 +21,28 @@ import org.zenbeel.core.UploadState
             Text(when (state.phase) {
                 UploadPhase.UPLOADING -> "Uploading"
                 UploadPhase.FAILED -> "Upload not confirmed"
+                UploadPhase.BLOCKED -> "Upload recovery unavailable"
                 else -> "Saved"
             }, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("upload_status"))
-            Text("${state.name} · ${state.destination}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (state.name.isNotEmpty()) Text("${state.name} · ${state.destination}", maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (state.phase == UploadPhase.UPLOADING) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (state.phase == UploadPhase.FAILED) {
-                Text(state.message ?: "Check the connection and choose Retry.", style = MaterialTheme.typography.bodySmall)
-                Text("Keep the app open to retry.", style = MaterialTheme.typography.bodySmall)
+            state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("upload_message")) }
+            if (state.phase == UploadPhase.FAILED || state.phase == UploadPhase.BLOCKED) {
+                if (state.phase == UploadPhase.FAILED) Text(
+                    if (state.durable) "Saved on this device. You can close the app and retry later." else "Keep the app open until the local copy can be saved.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(model::retryUpload, enabled = !model.busy, modifier = Modifier.testTag("retry_upload")) { Text("Retry") }
+                    if (state.phase == UploadPhase.BLOCKED) {
+                        Button({ model.recoverUpload(retry = true) }, enabled = !model.busy, modifier = Modifier.testTag("retry_recovery")) { Text("Retry recovery") }
+                    } else Button(model::retryUpload, enabled = !model.busy, modifier = Modifier.testTag("retry_upload")) { Text("Retry") }
                     TextButton({ confirmingDiscard = true }, enabled = !model.busy, modifier = Modifier.testTag("discard_upload")) { Text("Discard local copy") }
                 }
             }
-            if (state.phase == UploadPhase.SAVED) TextButton(model::dismissUpload, enabled = !model.busy, modifier = Modifier.testTag("dismiss_upload")) { Text("Dismiss") }
+            if (state.phase == UploadPhase.SAVED) {
+                if (state.cleanupPending) TextButton(model::cleanupUpload, enabled = !model.busy, modifier = Modifier.testTag("cleanup_upload")) { Text("Remove local copy") }
+                else TextButton(model::dismissUpload, enabled = !model.busy, modifier = Modifier.testTag("dismiss_upload")) { Text("Dismiss") }
+            }
         }
     }
     if (confirmingDiscard) AlertDialog(
