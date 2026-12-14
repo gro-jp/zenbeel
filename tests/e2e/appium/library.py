@@ -167,7 +167,9 @@ class NativeLibraryTests(unittest.TestCase):
 
     def device_command(self, *args, **kwargs):
         adb = str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb')
-        return subprocess.run([adb, '-s', os.environ['ZENBEEL_DEVICE'], 'exec-out', 'run-as', 'org.zenbeel.app', *args], check=True, timeout=15, **kwargs)
+        # Shell v2 carries stdin EOF and the remote exit status; exec-out can
+        # leave a binary writer waiting forever. No PTY keeps ciphertext exact.
+        return subprocess.run([adb, '-s', os.environ['ZENBEEL_DEVICE'], 'shell', '-T', 'run-as', 'org.zenbeel.app', *args], check=True, timeout=15, **kwargs)
 
     def encrypted_record(self):
         if PLATFORM == 'ios': return (self.journal_directory() / 'pending.enc').read_bytes()
