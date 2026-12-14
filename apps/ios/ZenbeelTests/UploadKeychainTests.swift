@@ -1,10 +1,31 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import XCTest
+import CryptoKit
 import Security
 import ZenbeelKit
 @testable import Zenbeel
 
 @MainActor final class UploadKeychainTests: XCTestCase {
+    func testMaximumUploadReopensWithExactBytesUsingTheDeviceKey() async throws {
+        let service = "org.zenbeel.test.upload.\(UUID().uuidString)"
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                    kSecAttrService as String: service, kSecAttrAccount as String: "master-v1"]
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("journal-test-\(UUID().uuidString)")
+        defer { SecItemDelete(query as CFDictionary); try? FileManager.default.removeItem(at: directory) }
+        let original = try RetainedUpload(workspace: "http://127.0.0.1:7140", destination: "All files",
+            request: UploadRequest(name: "limit.bin", bytes: Data(repeating: 219, count: InputRules.maxBytes)))
+        let expected = SHA256.hash(data: try original.encode())
+        try await FileUploadJournal(directory: directory, cipher: EnvelopeUploadCipher(keyProvider: KeychainUploadKeyProvider(service: service))).save(original)
+        let reopened = FileUploadJournal(directory: directory, cipher: EnvelopeUploadCipher(keyProvider: KeychainUploadKeyProvider(service: service)))
+        let retained = try await reopened.load()
+        let recovered = try XCTUnwrap(retained)
+        XCTAssertEqual(recovered.request.size, InputRules.maxBytes)
+        XCTAssertEqual(recovered.request.id, original.request.id)
+        XCTAssertEqual(SHA256.hash(data: try recovered.encode()), expected)
+        try await reopened.clear(requestID: original.request.id)
+        let removed = try await reopened.load(); XCTAssertNil(removed)
+    }
+
     func testDeviceKeyReopensTheJournalAndMissingKeysNeverResetIt() async throws {
         let service = "org.zenbeel.test.upload.\(UUID().uuidString)"
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
