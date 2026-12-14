@@ -20,6 +20,7 @@ async fn web_and_api_cover_real_local_file_operations_and_security() {
         .await
         .unwrap();
     let database_url = format!("{}/{}", admin.rsplit_once('/').unwrap().0, database_name);
+    eprintln!("Owned HTTP test database: {database_name}");
     let data = tempfile::tempdir().unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -425,6 +426,13 @@ async fn web_and_api_cover_real_local_file_operations_and_security() {
         "scan_save",
         "scan_cancel",
         "scan_error",
+        "upload_start",
+        "upload_retry",
+        "upload_failed",
+        "upload_saved",
+        "upload_discard",
+        "upload_dismiss",
+        "clear_name",
     ] {
         event["action"] = serde_json::json!(action);
         assert_eq!(
@@ -437,7 +445,7 @@ async fn web_and_api_cover_real_local_file_operations_and_security() {
                 .unwrap()
                 .status(),
             202,
-            "scanner telemetry action {action} must reach OTLP"
+            "native telemetry action {action} must reach OTLP"
         );
     }
     for (field, value) in [

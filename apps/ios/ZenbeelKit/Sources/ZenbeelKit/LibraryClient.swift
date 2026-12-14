@@ -32,7 +32,7 @@ public final class SessionTransport: HTTPTransport {
     }
 }
 
-private struct Session: Decodable { let csrf: String; let mode: String }
+private struct Session: Decodable { let csrf: String; let mode: String; let capabilities: [String]? }
 private struct Trace: Sendable {
     let traceID: String
     let spanID = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(16))
@@ -46,6 +46,7 @@ public actor LibraryClient {
     private let transport: any HTTPTransport
     private let sessionID = UUID().uuidString.lowercased()
     private var csrf: String?
+    private var capabilities: Set<String> = []
     public init(address: String, transport: any HTTPTransport = SessionTransport()) throws {
         endpoint = try Endpoint(address); self.transport = transport
     }
@@ -69,6 +70,7 @@ public actor LibraryClient {
         let session = try JSONDecoder().decode(Session.self, from: result.data)
         guard session.mode == "local", !session.csrf.isEmpty else { throw ClientError.invalid("Unsupported workspace protocol.") }
         csrf = session.csrf
+        capabilities = Set(session.capabilities ?? [])
         await emit(trace, name: "mobile.request", route: "/api/v1/session")
     }
     private func check(_ result: HTTPResult) throws {
@@ -95,16 +97,20 @@ public actor LibraryClient {
         await emit(Trace(), name: screen ? "mobile.screen" : "mobile.action", route: "/", action: action)
     }
     private func send(_ path: String, route: String? = nil, method: String = "GET", query: [URLQueryItem] = [],
-                      body: Data? = nil, type: String? = nil) async throws -> Data {
+                      body: Data? = nil, type: String? = nil, uploadID: String? = nil) async throws -> Data {
         do {
-            if csrf == nil { try await connect() }
+            if csrf == nil || uploadID != nil { try await connect() }
             let action = Trace()
             for attempt in 0...1 {
+                if uploadID != nil && !capabilities.contains("upload-idempotency-v1") {
+                    throw ClientError.invalid("Upgrade your workspace to Zenbeel v0.0.4 or later to upload safely.")
+                }
                 let trace = Trace(traceID: action.traceID)
                 var request = URLRequest(url: url(path, query: query))
                 request.httpMethod = method; request.httpBody = body
                 headers(&request, trace: trace)
                 if let type { request.setValue(type, forHTTPHeaderField: "Content-Type") }
+                if let uploadID { request.setValue(uploadID, forHTTPHeaderField: "Idempotency-Key") }
                 let result: HTTPResult
                 do { result = try await transport.send(request) }
                 catch {
@@ -121,7 +127,10 @@ public actor LibraryClient {
             throw ClientError.invalid("Refresh the workspace connection.")
         } catch let error as ClientError { throw error }
         catch is CancellationError { throw CancellationError() }
-        catch { throw ClientError.offline }
+        catch {
+            if uploadID != nil { throw ClientError.invalid("Upload not confirmed. Check the connection and choose Retry.") }
+            throw ClientError.offline
+        }
     }
     public func library(folder: String? = nil, search: String = "", trash: Bool = false) async throws -> Library {
         var query = [URLQueryItem(name: "q", value: search), URLQueryItem(name: "trash", value: String(trash))]
@@ -136,10 +145,16 @@ public actor LibraryClient {
         _ = try await send(path, route: route, method: "POST", body: Data(body.utf8), type: "application/x-www-form-urlencoded")
     }
     public func createFolder(_ name: String) async throws { try await form("/api/v1/folders", fields: ["name": InputRules.name(name)]) }
-    public func upload(name: String, bytes: Data, folder: String? = nil) async throws {
-        let boundary = "Zenbeel-\(UUID().uuidString)"
-        let body = try Multipart.file(name: name, bytes: bytes, folder: folder, boundary: boundary)
-        _ = try await send("/api/v1/files", method: "POST", body: body, type: "multipart/form-data; boundary=\(boundary)")
+    @discardableResult public func upload(name: String, bytes: Data, folder: String? = nil) async throws -> LibraryItem {
+        try await upload(request: UploadRequest(name: name, bytes: bytes, folder: folder))
+    }
+    @discardableResult public func upload(request: UploadRequest) async throws -> LibraryItem {
+        let response = try await send("/api/v1/files", method: "POST", body: request.body(),
+                                      type: "multipart/form-data; boundary=\(request.boundary)", uploadID: request.id)
+        guard let item = try? JSONDecoder().decode(LibraryItem.self, from: response), request.matches(item) else {
+            throw ClientError.invalid("The upload response could not be verified. Choose Retry to check its result.")
+        }
+        return item
     }
     private func itemPath(_ id: String, action: String) throws -> String {
         guard UUID(uuidString: id) != nil else { throw ClientError.invalid("Invalid item.") }

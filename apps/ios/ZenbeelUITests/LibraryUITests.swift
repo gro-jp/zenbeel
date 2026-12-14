@@ -32,9 +32,9 @@ import XCTest
         tap(app, "rename_item")
         let renamed = "Renamed-\(name)"
         let input = app.textFields["name_input"]
-        input.tap(); input.press(forDuration: 1.2)
-        if app.menuItems["Select All"].exists { app.menuItems["Select All"].tap(); input.typeText(renamed) }
-        else { input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: name.count)); input.typeText(renamed) }
+        tap(app, "clear_name")
+        input.tap(); input.typeText(renamed)
+        XCTAssertEqual(input.value as? String, renamed)
         tap(app, "save_name")
         search(app, for: renamed)
         XCTAssertTrue(app.buttons["item_\(renamed)"].waitForExistence(timeout: 20))

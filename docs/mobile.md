@@ -1,22 +1,26 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
 # Native mobile preview
 
-Zenbeel includes Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. Version 0.0.3 introduced Android multi-page scanning. The v0.0.4 previews retain these operations; explicit retry controls will adopt the new [server upload contract](upload-retries.md) in the next milestone. Both apps talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
+Zenbeel includes Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. The v0.0.5 previews add explicit upload Retry using the [server upload contract](upload-retries.md). Both apps talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
 
 ## Available operations
 
 Browse and search filenames, create a single-level folder or text note, import a file or photo, rename, move, download/share a copy, move to Trash, and restore. Files are limited to 25 MiB. iOS uses the system document/photo pickers, VisionKit document scanning and the system share sheet. Android uses the system document/photo pickers, CameraX capture of up to five pages into one PDF, and the Android share chooser. Image copies shared outside the app are re-encoded without EXIF/GPS metadata; original files remain encrypted on the server.
 
-This preview requires a connection. Failed mutations are not silently retried because their result may be uncertain. Refresh before trying again. Background sync, resumable uploads, offline caches, FileProvider/DocumentsProvider mounts, incoming share extensions, Android quad detection/de-skew, OCR and advanced scanner editing remain future work. VisionKit camera capture needs supported physical Apple hardware; simulator CI tests multi-page PDF assembly and image privacy, but cannot exercise the physical camera.
+This preview requires a connection. Notes, imports and scans show **Uploading**, **Upload not confirmed** or **Saved**. After an unconfirmed upload, **Retry** sends the same retained bytes, filename, folder and request ID to the original workspace. It does not create a second file if the first request already saved. New uploads and changing workspaces stay disabled until that upload is saved or its local copy is discarded. Browsing and refreshing remain available.
+
+**Keep the app open to retry.** The retained copy lives only in memory; it does not survive closing the app or the operating system terminating it. **Discard local copy** asks for confirmation and only forgets those retained bytes. It does not delete a server file that may already exist. Refresh to check the server's current contents. Once a receipt is confirmed, **Saved** remains visible even if refreshing the list fails. A rename, move or Trash action performed elsewhere is not undone by Retry.
+
+Uploads require server v0.0.4 or later with the advertised retry capability. Older servers receive no file bytes from these clients; upgrade the server and choose Retry. Other mutations are not automatically retried after an uncertain result. Background sync, resumable uploads, offline caches, FileProvider/DocumentsProvider mounts, incoming share extensions, Android quad detection/de-skew, OCR and advanced scanner editing remain future work. VisionKit camera capture needs supported physical Apple hardware; simulator CI tests multi-page PDF assembly and image privacy, but cannot exercise the physical camera.
 
 Android scans stay in memory until you choose **Save PDF**. Capture pages in order, tap a thumbnail to review it, or remove a page. Cancelling or leaving the scanner discards the pending scan without uploading. Images are sampled to at most 1600 pixels on either edge, and the PDF must fit the existing 25 MiB upload limit. There is no draft recovery after the app closes.
 
 ## Run Android
 
-Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.4-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
+Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.5-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
 
 ```sh
-adb install zenbeel-v0.0.4-android-debug.apk
+adb install zenbeel-v0.0.5-android-debug.apk
 adb reverse tcp:7140 tcp:7140
 adb shell am start -n org.zenbeel.app/.MainActivity
 ```
@@ -25,10 +29,10 @@ Select a device explicitly with `adb -s SERIAL` when more than one is attached. 
 
 ## Run iOS
 
-The release contains `zenbeel-v0.0.4-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
+The release contains `zenbeel-v0.0.5-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
 
 ```sh
-xcrun simctl install booted zenbeel-v0.0.4-ios-simulator/Zenbeel.app
+xcrun simctl install booted zenbeel-v0.0.5-ios-simulator/Zenbeel.app
 xcrun simctl launch booted org.zenbeel.app --workspace http://127.0.0.1:7140
 ```
 
@@ -54,7 +58,7 @@ python3 scripts/mobile/licenses.py --check
 For iOS use Xcode 26.1 and its simulator SDK. The generated Xcode project and shared scheme are committed. If `project.yml` changes, regenerate with XcodeGen 2.46.0 and commit the result.
 
 ```sh
-swift test --package-path apps/ios/ZenbeelKit --filter 'ClientTests|PNGPrivacyTests'
+swift test --package-path apps/ios/ZenbeelKit --filter 'ClientTests|PNGPrivacyTests|UploadTests'
 xcodebuild -project apps/ios/Zenbeel.xcodeproj -scheme Zenbeel \
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath artifacts/ios CODE_SIGN_IDENTITY=- \
@@ -65,7 +69,9 @@ xcodebuild -project apps/ios/Zenbeel.xcodeproj -scheme Zenbeel \
 
 Every PR runs native unit tests, real-server integration tests, XCTest/Compose instrumentation, Maestro **and** Appium for **both** platforms. Missing infrastructure, skipped instrumentation cases, and zero discovered tests fail the gate. The GitHub workflow provisions its PostgreSQL database, Rust process, recording OTLP receiver and disposable devices, and cleans up only what it owns. Linux deployment/browser lanes independently verify real ClickStack ingestion.
 
-The native clients propagate `traceparent` and `rum.sessionId`. The acceptance gate requires linked native/request spans, screen/action spans, logs and metrics in actual server OTLP exports. Filenames, note contents and document bytes are excluded from telemetry attributes.
+The native clients propagate `traceparent` and `rum.sessionId`. The acceptance gate requires linked native/request spans, screen/action spans, logs and metrics in actual server OTLP exports, including upload start, failure, retry, save, discard and dismiss. Filenames, note contents, request IDs and document bytes are excluded from telemetry attributes.
+
+Both Maestro and Appium exercise a test-only HTTP proxy that allows the real server to save an upload, then withholds its successful response. Acceptance verifies an explicit Retry sends the identical request ID and multipart bytes, returns the same receipt and leaves exactly one downloadable file. Appium also checks workspace locking, discard confirmation without server deletion, and a failed library refresh after a successful upload. No fault-injection endpoint is included in the application.
 
 To reproduce a device lane locally, build the Rust server and native app first, create a Python virtual environment, and run the following. Choose `ios` or `android`, and use a temporary directory outside the repository for automation tools:
 

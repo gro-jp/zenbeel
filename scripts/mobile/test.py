@@ -2,12 +2,15 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Native test entrypoints: every selected suite must discover real tests."""
 import argparse
+import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 import uuid
+import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,11 +45,50 @@ def validate_native_output(platform, text):
         rejected = re.search(r"Test Case '[^\n]+' (?:skipped|failed)|with [1-9][0-9]* tests? skipped|with [1-9][0-9]* failures", text)
     if not passed or rejected: raise SystemExit('Native tests failed, were skipped, or discovered zero cases')
 
+def validate_maestro_report(log):
+    report = ET.parse(log.with_suffix('.xml')).getroot()
+    suites = [report] if report.tag == 'testsuite' else list(report.iter('testsuite'))
+    if sum(int(s.attrib.get('tests', 0)) for s in suites) < 1 or any(
+        int(s.attrib.get(field, 0)) for s in suites for field in ('failures', 'errors', 'skipped')
+    ):
+        raise SystemExit('Maestro failed, skipped a flow, or discovered zero tests')
+
+def maestro_retry(platform, device):
+    sys.path.insert(0, str(ROOT / 'tests/e2e/support'))
+    from upload_faults import UploadFaultServer
+    base = os.environ['ZENBEEL_MOBILE_URL']
+    direct = base if platform == 'ios' else 'http://127.0.0.1:7140'
+    name = 'MaestroRetry-' + uuid.uuid4().hex[:10] + '.txt'
+    log = ROOT / 'artifacts/mobile' / ('maestro-retry-' + platform + '.log')
+    env = dict(os.environ, MAESTRO_CLI_NO_ANALYTICS='1', MAESTRO_DRIVER_STARTUP_TIMEOUT='180000')
+    with UploadFaultServer(base) as proxy:
+        adb = str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb') if platform == 'android' else None
+        if adb: subprocess.run([adb, '-s', device, 'reverse', f'tcp:{proxy.port}', f'tcp:{proxy.port}'], check=True, capture_output=True)
+        try:
+            command([os.environ['ZENBEEL_MAESTRO'], '--device', device, 'test', '--debug-output', str(log.parent / ('maestro-retry-' + platform + '-debug')),
+                     '--format', 'junit', '--output', str(log.with_suffix('.xml')), '-e', 'NOTE_NAME=' + name,
+                     '-e', 'WORKSPACE_URL=' + proxy.address, '-e', 'DIRECT_URL=' + direct, 'tests/e2e/maestro/upload-retry.yaml'], log, env=env)
+            validate_maestro_report(log)
+            assert proxy.injected and len(proxy.uploads) == 2, 'The flow must explicitly retry one interrupted result'
+            keys = {attempt['key'] for attempt in proxy.uploads}
+            assert len(keys) == 1 and None not in keys
+            uuid.UUID(next(iter(keys)))
+            assert len({attempt['digest'] for attempt in proxy.uploads}) == 1, 'Retry changed the retained upload'
+            assert proxy.uploads[0]['receipt'] == proxy.uploads[1]['receipt'], 'Retry changed the saved item'
+            with urllib.request.urlopen(base + '/api/v1/items?q=' + urllib.parse.quote(name), timeout=5) as response:
+                items = json.load(response)['items']
+            assert len(items) == 1 and items[0]['id'] == proxy.uploads[0]['receipt']['id']
+            with urllib.request.urlopen(base + '/files/' + items[0]['id'] + '/download', timeout=5) as response:
+                assert response.read() == b'Retained through a lost response.'
+            print(f'{platform}: explicit native Retry verified one saved file and unchanged bytes.')
+        finally:
+            if adb: subprocess.run([adb, '-s', device, 'reverse', '--remove', f'tcp:{proxy.port}'], check=True, capture_output=True)
+
 def suite(name):
     log = ROOT / 'artifacts/mobile' / (name + '.log')
     device = os.environ.get('ZENBEEL_DEVICE')
     if name in ['ios-unit', 'ios-integration']:
-        selected = 'ClientTests|PNGPrivacyTests' if name == 'ios-unit' else 'LibraryIntegrationTests'
+        selected = 'ClientTests|PNGPrivacyTests|UploadTests' if name == 'ios-unit' else 'LibraryIntegrationTests'
         text = command(['swift', 'test', '--package-path', 'apps/ios/ZenbeelKit', '--filter', selected], log)
         if not re.search(r'Test run with [1-9][0-9]* tests?', text): raise SystemExit('No Swift tests were discovered')
     elif name in ['android-unit', 'android-integration']:
@@ -66,13 +108,15 @@ def suite(name):
         text = command([adb, '-s', device, 'shell', 'am', 'instrument', '-w', '-r', 'org.zenbeel.app.test/androidx.test.runner.AndroidJUnitRunner'], log)
         validate_native_output('android', text)
     elif name.startswith('maestro-'):
-        platform = name.split('-')[1]
+        platform = name.split('-')[-1]
+        if name.startswith('maestro-retry-'):
+            maestro_retry(platform, device)
+            return
         address = os.environ['ZENBEEL_MOBILE_URL'] if platform == 'ios' else 'http://127.0.0.1:7140'
         env = dict(os.environ, MAESTRO_CLI_NO_ANALYTICS='1', MAESTRO_DRIVER_STARTUP_TIMEOUT='180000')
         command([os.environ['ZENBEEL_MAESTRO'], '--device', device, 'test', '--debug-output', str(log.parent / (name + '-debug')), '--format', 'junit', '--output', str(log.with_suffix('.xml')), '-e', 'NOTE_NAME=Maestro-' + uuid.uuid4().hex[:8] + '.txt', '-e', 'WORKSPACE_URL=' + address, 'tests/e2e/maestro/library.yaml'], log, env=env)
-        report = ET.parse(log.with_suffix('.xml')).getroot()
-        suites = [report] if report.tag == 'testsuite' else list(report.iter('testsuite'))
-        if sum(int(s.attrib.get('tests', 0)) for s in suites) == 0 or any(int(s.attrib.get('skipped', 0)) for s in suites): raise SystemExit('Maestro skipped a flow or discovered zero tests')
+        validate_maestro_report(log)
+        maestro_retry(platform, device)
     elif name.startswith('appium-'):
         subprocess.run([sys.executable, str(ROOT / 'scripts/mobile/appium.py')], check=True)
     else: raise SystemExit('Unknown native suite: ' + name)

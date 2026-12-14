@@ -4,6 +4,11 @@ appId: org.zenbeel.app
 - launchApp:
     permissions:
       android.permission.CAMERA: unset
+- extendedWaitUntil:
+    visible:
+      id: import_file
+      enabled: true
+    timeout: 60000
 - swipe:
     from:
       id: import_file

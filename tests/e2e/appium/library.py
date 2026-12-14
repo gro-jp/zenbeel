@@ -13,12 +13,18 @@ from pathlib import Path
 import time
 import unittest
 import uuid
+import sys
+from contextlib import contextmanager
 from appium import webdriver
 from appium.options.android import UiAutomator2Options
 from appium.options.ios import XCUITestOptions
 from appium.webdriver.common.appiumby import AppiumBy
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.common.exceptions import StaleElementReferenceException
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'support'))
+from upload_faults import UploadFaultServer
+from native_results import require_passing_unittest
 
 PLATFORM = os.environ['ZENBEEL_MOBILE_PLATFORM']
 
@@ -102,6 +108,72 @@ class NativeLibraryTests(unittest.TestCase):
     def items(self, query):
         with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/api/v1/items?q=' + urllib.parse.quote(query), timeout=5) as response:
             return json.load(response)['items']
+
+    @contextmanager
+    def fault_workspace(self, fault='response'):
+        with UploadFaultServer(os.environ['ZENBEEL_MOBILE_URL'], fault=fault) as proxy:
+            adb = str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb') if PLATFORM == 'android' else None
+            if adb: subprocess.run([adb, '-s', os.environ['ZENBEEL_DEVICE'], 'reverse', f'tcp:{proxy.port}', f'tcp:{proxy.port}'], check=True, capture_output=True)
+            try:
+                self.tap('settings_tab'); self.fill('workspace_url', proxy.address)
+                self.tap('connect_workspace'); self.tap('library_tab')
+                yield proxy
+            finally:
+                if adb: subprocess.run([adb, '-s', os.environ['ZENBEEL_DEVICE'], 'reverse', '--remove', f'tcp:{proxy.port}'], check=True, capture_output=True)
+
+    def save_note(self, name, text):
+        self.tap('new_note'); self.fill('name_input', name); self.fill('note_body', text); self.tap('save_note')
+
+    def upload_status(self, title):
+        self.wait.until(lambda _: self.element('upload_status').text == title)
+
+    def has_element(self, identifier):
+        return bool(self.driver.find_elements(AppiumBy.ACCESSIBILITY_ID if PLATFORM == 'ios' else AppiumBy.ID, identifier))
+
+    def test_upload_retry_preserves_a_committed_file_and_workspace(self):
+        name = 'Retry-' + uuid.uuid4().hex[:10] + '.txt'
+        content = 'Saved once despite a lost response.'
+        with self.fault_workspace() as proxy:
+            self.save_note(name, content); self.upload_status('Upload not confirmed')
+            self.assertFalse(self.element('new_note').is_enabled())
+            self.tap('discard_upload'); self.tap('cancel_discard_upload')
+            self.assertTrue(self.element('retry_upload').is_enabled())
+            self.tap('settings_tab'); self.fill('workspace_url', 'http://127.0.0.1:1')
+            self.assertFalse(self.element('connect_workspace').is_enabled(), 'A pending upload must stay bound to its original workspace')
+            self.tap('library_tab'); self.tap('retry_upload'); self.upload_status('Saved')
+            self.assertFalse(self.has_element('retry_upload'))
+            self.assertEqual(len(proxy.uploads), 2)
+            self.assertEqual(len({attempt['key'] for attempt in proxy.uploads}), 1)
+            uuid.UUID(proxy.uploads[0]['key'])
+            self.assertEqual(proxy.uploads[0]['digest'], proxy.uploads[1]['digest'])
+            self.assertEqual(proxy.uploads[0]['receipt'], proxy.uploads[1]['receipt'])
+            items = self.items(name)
+            self.assertEqual(len(items), 1)
+            with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/files/' + items[0]['id'] + '/download', timeout=5) as response:
+                self.assertEqual(response.read(), content.encode())
+            self.driver.save_screenshot(str(Path('artifacts/mobile') / f'appium-{PLATFORM}-upload-retry.png'))
+
+    def test_discarding_an_unconfirmed_copy_does_not_delete_a_saved_file(self):
+        name = 'Discard-' + uuid.uuid4().hex[:10] + '.txt'
+        with self.fault_workspace() as proxy:
+            self.save_note(name, 'The server copy must remain.'); self.upload_status('Upload not confirmed')
+            original = self.items(name)
+            self.assertEqual(len(original), 1)
+            self.tap('discard_upload'); self.tap('confirm_discard_upload')
+            self.wait.until(lambda _: not self.has_element('upload_status') and self.element('new_note').is_enabled())
+            self.assertEqual(self.items(name), original)
+            self.assertEqual(len(proxy.uploads), 1)
+
+    def test_saved_upload_survives_a_failed_library_refresh(self):
+        name = 'Refresh-' + uuid.uuid4().hex[:10] + '.txt'
+        with self.fault_workspace(fault='refresh') as proxy:
+            self.save_note(name, 'The upload is already saved.'); self.upload_status('Saved')
+            self.assertIn('Refresh', self.element('error_message').text)
+            self.assertFalse(self.has_element('retry_upload'))
+            self.tap('refresh'); self.search(name)
+            self.assertTrue(self.element('item_' + name).is_displayed())
+            self.assertEqual(len(proxy.uploads), 1)
+            self.assertEqual(len(self.items(name)), 1)
 
     def test_library_file_lifecycle_and_system_share(self):
         name = 'Appium-' + uuid.uuid4().hex[:10] + '.txt'
@@ -227,4 +299,6 @@ class NativeLibraryTests(unittest.TestCase):
             except Exception as error:
                 (directory / f'appium-{PLATFORM}-diagnostic-error.txt').write_text(str(error))
 
-if __name__ == '__main__': unittest.main(verbosity=2)
+if __name__ == '__main__':
+    program = unittest.main(verbosity=2, exit=False)
+    require_passing_unittest(program.result)

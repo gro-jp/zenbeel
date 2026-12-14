@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -39,7 +40,7 @@ class UrlTransport : HttpTransport {
         } finally { connection.disconnect() }
     }
 }
-@Serializable private data class Session(val csrf: String, val mode: String)
+@Serializable private data class Session(val csrf: String, val mode: String, val capabilities: List<String> = emptyList())
 @Serializable private data class ErrorBody(val error: String)
 private class Trace(val traceId: String = UUID.randomUUID().toString().replace("-", "")) {
     val spanId = UUID.randomUUID().toString().replace("-", "").take(16)
@@ -51,6 +52,7 @@ class LibraryClient(address: String, private val transport: HttpTransport = UrlT
     private val json = Json { ignoreUnknownKeys = true }
     private val sessionId = UUID.randomUUID().toString()
     private var csrf: String? = null
+    private var capabilities: Set<String> = emptySet()
     private val mutex = Mutex()
     private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
     private fun url(path: String, query: Map<String, String> = emptyMap()): URI = URI(
@@ -74,6 +76,7 @@ class LibraryClient(address: String, private val transport: HttpTransport = UrlT
         val session = json.decodeFromString<Session>(result.body.decodeToString())
         if (session.mode != "local" || session.csrf.isEmpty()) throw ClientException("Unsupported workspace protocol.")
         csrf = session.csrf
+        capabilities = session.capabilities.toSet()
         emit(trace, "mobile.request", "/api/v1/session")
     }
     private suspend fun emit(trace: Trace, name: String, route: String, parent: String? = null, action: String? = null) {
@@ -92,13 +95,19 @@ class LibraryClient(address: String, private val transport: HttpTransport = UrlT
         catch (_: Exception) { /* Offline screen actions do not block navigation. */ }
     }
     private suspend fun send(path: String, route: String = path, method: String = "GET", query: Map<String, String> = emptyMap(),
-                             body: ByteArray = byteArrayOf(), type: String? = null): ByteArray = mutex.withLock {
+                             body: ByteArray = byteArrayOf(), type: String? = null, uploadId: String? = null): ByteArray = mutex.withLock {
         try {
-            if (csrf == null) connect()
+            // A retry must also discover a workspace upgraded since its failed attempt.
+            if (csrf == null || uploadId != null) connect()
             val action = Trace()
             for (attempt in 0..1) {
+                if (uploadId != null && "upload-idempotency-v1" !in capabilities) {
+                    throw ClientException("Upgrade your workspace to Zenbeel v0.0.4 or later to upload safely.")
+                }
                 val trace = Trace(action.traceId)
-                val request = HttpRequest(url(path, query), method, headers(trace) + (type?.let { mapOf("Content-Type" to it) } ?: emptyMap()), body)
+                val requestHeaders = headers(trace) + (type?.let { mapOf("Content-Type" to it) } ?: emptyMap()) +
+                    (uploadId?.let { mapOf("Idempotency-Key" to it) } ?: emptyMap())
+                val request = HttpRequest(url(path, query), method, requestHeaders, body)
                 val result = try { transport.send(request) } catch (error: Exception) {
                     emit(trace, "mobile.request", route, action.spanId); emit(action, "mobile.action", route); throw error
                 }
@@ -111,7 +120,8 @@ class LibraryClient(address: String, private val transport: HttpTransport = UrlT
             throw ClientException("Refresh the workspace connection.")
         } catch (error: ClientException) { throw error }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: IOException) { throw ClientException("Cannot reach your workspace. Check the connection, then retry. A failed upload may have reached the server; refresh before uploading again.") }
+        catch (_: IOException) { throw ClientException(if (uploadId != null) "Upload not confirmed. Check the connection and choose Retry."
+            else "Cannot reach your workspace. Check the connection, then refresh before retrying a change.") }
     }
     suspend fun library(folder: String? = null, search: String = "", trash: Boolean = false): Library {
         val query = mutableMapOf("q" to search, "trash" to trash.toString())
@@ -123,9 +133,14 @@ class LibraryClient(address: String, private val transport: HttpTransport = UrlT
         send(path, route, "POST", body = body, type = "application/x-www-form-urlencoded")
     }
     suspend fun createFolder(name: String) = form("/api/v1/folders", fields = mapOf("name" to InputRules.name(name)))
-    suspend fun upload(name: String, bytes: ByteArray, folder: String? = null) {
-        val boundary = "Zenbeel-${UUID.randomUUID()}"
-        send("/api/v1/files", method = "POST", body = Multipart.file(name, bytes, folder, boundary), type = "multipart/form-data; boundary=$boundary")
+    suspend fun upload(name: String, bytes: ByteArray, folder: String? = null) = upload(UploadRequest(name, bytes, folder))
+    suspend fun upload(request: UploadRequest): LibraryItem {
+        val response = send("/api/v1/files", method = "POST", body = request.body(),
+            type = "multipart/form-data; boundary=${request.boundary}", uploadId = request.id)
+        val item = try { json.decodeFromString<LibraryItem>(response.decodeToString()) }
+        catch (_: SerializationException) { throw ClientException("The upload response could not be verified. Choose Retry to check its result.") }
+        if (!request.matches(item)) throw ClientException("The upload response could not be verified. Choose Retry to check its result.")
+        return item
     }
     suspend fun rename(id: String, name: String) = form("/items/${InputRules.id(id)}/rename", "/items/{id}/rename", mapOf("name" to InputRules.name(name)))
     suspend fun move(id: String, folder: String?) = form("/items/${InputRules.id(id)}/move", "/items/{id}/move", mapOf("folder" to (folder?.let(InputRules::id) ?: "")))

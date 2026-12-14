@@ -56,11 +56,15 @@ def inspect():
 required_actions = {('mobile.screen', 'scanner')} | {('mobile.action', action) for action in (
     'scan_capture', 'scan_page_added', 'scan_review', 'scan_remove', 'scan_save', 'scan_cancel',
 )} if platform == 'android' else set()
+required_actions |= {('mobile.action', action) for action in (
+    'upload_start', 'upload_retry', 'upload_failed', 'upload_saved', 'upload_discard', 'upload_dismiss',
+)}
+if platform == 'ios': required_actions.add(('mobile.action', 'clear_name'))
 
 for _ in range(90):
     linked, events, actions, sessions, logs, metrics = inspect()
     if linked >= 8 and {'mobile.request', 'mobile.action', 'mobile.screen'} <= events and required_actions <= actions and sessions and logs and metrics:
-        print(f'{platform}: {linked} native-to-server trace links; session propagation, screen/action spans, {len(required_actions)} required scanner events, logs and metrics verified.')
+        print(f'{platform}: {linked} native-to-server trace links; session propagation, screen/action spans, {len(required_actions)} required events, logs and metrics verified.')
         break
     time.sleep(1)
 else: raise SystemExit(f'Incomplete native telemetry: linked={linked}, events={sorted(events)}, missing_actions={sorted(required_actions - actions)}, sessions={sessions}, logs={logs}, metrics={metrics}')
