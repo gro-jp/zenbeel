@@ -98,20 +98,20 @@ class NativeLibraryTests(unittest.TestCase):
         self.wait.until(click)
 
     def fill(self, identifier, value):
-        element = self.element(identifier); element.click(); element.clear(); element.send_keys(value)
-
-    def set_workspace_address(self, address):
+        element = self.element(identifier); element.click()
         if PLATFORM == 'android':
-            self.element('workspace_url').click()
             # Compose may retain text after the driver's clear command. Use
             # normal Select All/Delete input and observe the empty field first.
             self.driver.press_keycode(29, metastate=4096)  # Ctrl+A
             self.driver.press_keycode(67)  # Delete the selection.
-            self.wait.until(lambda _: self.element('workspace_url').text == '',
-                            'Workspace URL did not clear')
-            self.element('workspace_url').send_keys(address)
+            self.wait.until(lambda _: self.element(identifier).text == '',
+                            f'Text entry {identifier} did not clear')
         else:
-            self.fill('workspace_url', address)
+            element.clear()
+        self.element(identifier).send_keys(value)
+
+    def set_workspace_address(self, address):
+        self.fill('workspace_url', address)
         self.wait.until(lambda _: (self.element('workspace_url').get_attribute('value') if PLATFORM == 'ios'
                                    else self.element('workspace_url').text) == address,
                         'Workspace URL entry did not finish')
