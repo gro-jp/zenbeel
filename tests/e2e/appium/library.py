@@ -106,7 +106,7 @@ class NativeLibraryTests(unittest.TestCase):
                                    else self.element('workspace_url').text) == address,
                         'Workspace URL entry did not finish')
         if PLATFORM == 'android' and self.driver.is_keyboard_shown():
-            self.driver.hide_keyboard()
+            self.driver.back()
             self.wait.until(lambda _: not self.driver.is_keyboard_shown())
         self.tap('connect_workspace')
         if proxy is not None:
