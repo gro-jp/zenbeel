@@ -100,11 +100,24 @@ class NativeLibraryTests(unittest.TestCase):
     def fill(self, identifier, value):
         element = self.element(identifier); element.click(); element.clear(); element.send_keys(value)
 
-    def connect_workspace(self, address, proxy=None):
-        self.tap('settings_tab'); self.fill('workspace_url', address)
+    def set_workspace_address(self, address):
+        if PLATFORM == 'android':
+            self.element('workspace_url').click()
+            # Compose may retain text after the driver's clear command. Use
+            # normal Select All/Delete input and observe the empty field first.
+            self.driver.press_keycode(29, metastate=4096)  # Ctrl+A
+            self.driver.press_keycode(67)  # Delete the selection.
+            self.wait.until(lambda _: self.element('workspace_url').text == '',
+                            'Workspace URL did not clear')
+            self.element('workspace_url').send_keys(address)
+        else:
+            self.fill('workspace_url', address)
         self.wait.until(lambda _: (self.element('workspace_url').get_attribute('value') if PLATFORM == 'ios'
                                    else self.element('workspace_url').text) == address,
                         'Workspace URL entry did not finish')
+
+    def connect_workspace(self, address, proxy=None):
+        self.tap('settings_tab'); self.set_workspace_address(address)
         self.tap('connect_workspace')
         if proxy is not None:
             self.wait.until(lambda _: proxy.library_connected.is_set(),
@@ -151,7 +164,7 @@ class NativeLibraryTests(unittest.TestCase):
             self.assertFalse(self.element('new_note').is_enabled())
             self.tap('discard_upload'); self.tap('cancel_discard_upload')
             self.assertTrue(self.element('retry_upload').is_enabled())
-            self.tap('settings_tab'); self.fill('workspace_url', 'http://127.0.0.1:1')
+            self.tap('settings_tab'); self.set_workspace_address('http://127.0.0.1:1')
             self.assertFalse(self.element('connect_workspace').is_enabled(), 'A pending upload must stay bound to its original workspace')
             self.tap('library_tab'); self.tap('retry_upload'); self.upload_status('Saved')
             self.assertFalse(self.has_element('retry_upload'))
