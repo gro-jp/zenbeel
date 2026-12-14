@@ -61,6 +61,28 @@ class FileUploadJournalTest {
         assertThrows(Exception::class.java) { cipher().open(byteArrayOf()) }
     }
 
+    @Test fun everyEnvelopeWrapsAFreshRawDataKeyWithAnAuthenticatedPurpose() {
+        val master = TestMaster()
+        val keys = mutableListOf<ByteArray>()
+        val contexts = mutableListOf<ByteArray>()
+        val protector = object : UploadKeyProtector {
+            override fun wrap(key: ByteArray, associatedData: ByteArray): ByteArray {
+                keys += key.copyOf(); contexts += associatedData.copyOf()
+                return master.wrap(key, associatedData)
+            }
+            override fun unwrap(wrapped: ByteArray, associatedData: ByteArray) = master.unwrap(wrapped, associatedData)
+        }
+        val cipher = EnvelopeUploadCipher(protector)
+        val plaintext = upload().encode()
+        val first = cipher.seal(plaintext); val second = cipher.seal(plaintext)
+        assertEquals(2, keys.size)
+        assertTrue(keys.all { it.size == 32 })
+        assertFalse(keys[0].contentEquals(keys[1]))
+        assertTrue(contexts.all { it.isNotEmpty() })
+        assertArrayEquals(plaintext, cipher.open(first))
+        assertArrayEquals(plaintext, cipher.open(second))
+    }
+
     @Test fun diskRecordIsPrivateEncryptedAndReopensWithExactlyTheSameRequest() = runBlocking {
         val root = root(); val source = upload()
         val journal = FileUploadJournal(root, cipher())
