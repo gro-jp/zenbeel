@@ -8,6 +8,8 @@ appId: org.zenbeel.app
 - tapOn:
     id: workspace_url
     enabled: true
+    # Backspace clears only left of the cursor; tap after the existing URL.
+    point: "90%,50%"
 - eraseText
 - inputText: ${WORKSPACE_URL}
 - assertVisible:
