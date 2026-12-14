@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(Unit) { model.activity("scanner", screen = true) }
         CameraScreen(
             onCancel = { scanner = false; model.activity(model.section, screen = true) },
-            onScan = { bytes -> scanner = false; model.activity(model.section, screen = true); model.upload("Scan-${System.currentTimeMillis()}.pdf", bytes) },
+            onScan = { bytes -> scanner = false; model.activity(model.section, screen = true); model.reviewUpload("Scan-${System.currentTimeMillis()}.pdf", bytes) },
             onError = { model.error = it; scanner = false; model.activity("scan_error"); model.activity(model.section, screen = true) },
             onActivity = { model.activity(it) },
         )
@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                             Text("Local workspace", style = MaterialTheme.typography.titleLarge)
                             OutlinedTextField(value = model.address, onValueChange = { model.address = it }, label = { Text("Workspace URL") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true, modifier = Modifier.fillMaxWidth().testTag("workspace_url"))
-                            Button(model::connect, enabled = !model.busy && !upload.hasPending, modifier = Modifier.testTag("connect_workspace")) { Text("Connect") }
+                            Button(model::connect, enabled = !model.busy && !model.hasUnconfirmedWork, modifier = Modifier.testTag("connect_workspace")) { Text("Connect") }
                             Text("For an emulator or USB device, forward port 7140 with adb reverse tcp:7140 tcp:7140. Remote authentication will arrive with Keycloak.")
                             Text("Unconfirmed uploads stay in memory for Retry while the app remains open. Retry or discard the local copy before changing workspaces. Closing the app loses that copy.")
                             Text("Zenbeel · MIT OR Apache-2.0", style = MaterialTheme.typography.bodySmall)
@@ -114,11 +114,11 @@ class MainActivity : ComponentActivity() {
                         }
                         if (model.section == "library") Row(Modifier.horizontalScroll(rememberScrollState()).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (model.folder != null) OutlinedButton({ model.folder = null; model.refresh() }, modifier = Modifier.testTag("all_files")) { Text("All files") }
-                            Button({ name = ""; note = ""; editor = "note"; model.activity("new_note") }, enabled = !model.busy && !upload.hasPending, modifier = Modifier.testTag("new_note")) { Text("New note") }
+                            Button({ name = ""; note = ""; editor = "note"; model.activity("new_note") }, enabled = !model.busy && !model.hasUnconfirmedWork, modifier = Modifier.testTag("new_note")) { Text("New note") }
                             if (model.folder == null) OutlinedButton({ name = ""; editor = "folder"; model.activity("new_folder") }, enabled = !model.busy, modifier = Modifier.testTag("new_folder")) { Text("Folder") }
-                            OutlinedButton({ model.activity("import_file"); picker.launch(arrayOf("*/*")) }, enabled = !model.busy && !upload.hasPending, modifier = Modifier.testTag("import_file")) { Text("Import file") }
-                            OutlinedButton({ model.activity("import_photo"); photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !model.busy && !upload.hasPending, modifier = Modifier.testTag("import_photo")) { Text("Photo") }
-                            OutlinedButton({ model.activity("scan"); camera.launch(Manifest.permission.CAMERA) }, enabled = !model.busy && !upload.hasPending, modifier = Modifier.testTag("scan_document")) { Text("Scan") }
+                            OutlinedButton({ model.activity("import_file"); picker.launch(arrayOf("*/*")) }, enabled = !model.busy && !model.hasUnconfirmedWork, modifier = Modifier.testTag("import_file")) { Text("Import file") }
+                            OutlinedButton({ model.activity("import_photo"); photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !model.busy && !model.hasUnconfirmedWork, modifier = Modifier.testTag("import_photo")) { Text("Photo") }
+                            OutlinedButton({ model.activity("scan"); camera.launch(Manifest.permission.CAMERA) }, enabled = !model.busy && !model.hasUnconfirmedWork, modifier = Modifier.testTag("scan_document")) { Text("Scan") }
                         }
                         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (model.library?.items?.isEmpty() == true) item {
@@ -182,4 +182,5 @@ class MainActivity : ComponentActivity() {
             }, enabled = name.isNotBlank(), modifier = Modifier.testTag(if (mode == "note") "save_note" else "save_name")) { Text("Save") }
         })
     }
+    model.draft?.let { UploadReview(it, model) }
 }

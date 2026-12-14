@@ -25,6 +25,9 @@ import ZenbeelKit
     @Published var share: SharePayload?
     private var client: LibraryClient
     let uploads = UploadSession()
+    @Published private(set) var draft: UploadDraft?
+    private var draftClient: LibraryClient?
+    var hasUnconfirmedWork: Bool { uploads.hasPending || draft != nil }
 
     init() {
         let arguments = ProcessInfo.processInfo.arguments
@@ -42,7 +45,7 @@ import ZenbeelKit
     }
     func refresh() { perform { _ in } }
     func connect() {
-        guard !busy, !uploads.hasPending else { return }
+        guard !busy, !hasUnconfirmedWork else { return }
         do {
             client = try LibraryClient(address: address)
             UserDefaults.standard.set(address, forKey: "workspace")
@@ -64,7 +67,7 @@ import ZenbeelKit
     }
     func createFolder(_ name: String) { perform { try await $0.createFolder(name) } }
     @discardableResult func upload(_ name: String, data: Data) -> Bool {
-        guard !busy, !uploads.hasPending else { return false }
+        guard !busy, !hasUnconfirmedWork else { return false }
         do {
             let request = try UploadRequest(name: name, bytes: data, folder: folder)
             let destination = library?.parent?.name ?? "All files"
@@ -72,9 +75,9 @@ import ZenbeelKit
             return true
         } catch { self.error = error.localizedDescription; return false }
     }
-    private func performUpload(_ operation: @escaping @MainActor (LibraryClient) async -> Bool) {
+    private func performUpload(client api: LibraryClient? = nil, _ operation: @escaping @MainActor (LibraryClient) async -> Bool) {
         guard !busy else { return }
-        let api = client
+        let api = api ?? client
         busy = true; error = nil
         Task {
             defer { busy = false }
@@ -93,6 +96,44 @@ import ZenbeelKit
     func dismissUpload() {
         if uploads.dismiss() { activity("upload_dismiss") }
     }
+    private func retainDraft(client api: LibraryClient, name: String, data: Data, folder: String?, folders: [ZenbeelKit.LibraryItem]) throws {
+        let reviewed = try UploadDraft(name: name, bytes: data, folder: folder, folders: folders)
+        draftClient = api; draft = reviewed
+        Task { await api.activity("upload_review", screen: true) }
+    }
+    func reviewUpload(_ name: String, data: Data) {
+        guard !busy, !hasUnconfirmedWork else { return }
+        error = nil
+        do { try retainDraft(client: client, name: name, data: data, folder: folder, folders: library?.folders ?? []) }
+        catch { self.error = error.localizedDescription }
+    }
+    func prepareUpload(_ name: String, load: @escaping @MainActor () async throws -> Data) {
+        guard !busy, !hasUnconfirmedWork else { return }
+        let api = client, destination = folder, folders = library?.folders ?? []
+        busy = true; error = nil
+        Task {
+            defer { busy = false }
+            do {
+                let data = try await load()
+                try retainDraft(client: api, name: name, data: data, folder: destination, folders: folders)
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+    func saveUploadReview(name: String, folder: String?) {
+        guard !busy, !uploads.hasPending, let draft, let api = draftClient else { return }
+        activity("upload_review_save")
+        do {
+            let request = try draft.request(name: name, folder: folder)
+            let destination = try draft.destination(folder)
+            self.draft = nil; draftClient = nil
+            performUpload(client: api) { await self.uploads.submit(client: $0, request: request, destination: destination) }
+        } catch { self.error = error.localizedDescription }
+    }
+    func cancelUploadReview() {
+        guard !busy, draft != nil else { return }
+        draft = nil; draftClient = nil; error = nil
+        activity("upload_review_cancel"); activity(section, screen: true)
+    }
     func rename(_ item: ZenbeelKit.LibraryItem, name: String) { perform { try await $0.rename(item.id, name: name) } }
     func move(_ item: ZenbeelKit.LibraryItem, folder: String?) { perform { try await $0.move(item.id, folder: folder) } }
     func trash(_ item: ZenbeelKit.LibraryItem) { perform { try await $0.trash(item.id) } }
@@ -102,14 +143,15 @@ import ZenbeelKit
         if item.isFolder && section != "trash" { folder = item.id; search = ""; refresh() }
     }
     func importFile(_ url: URL) {
-        guard !busy, !uploads.hasPending else { return }
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
-        do {
-            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            try InputRules.size(size)
-            upload(url.lastPathComponent, data: try Data(contentsOf: url))
-        } catch { self.error = error.localizedDescription }
+        prepareUpload(url.lastPathComponent) {
+            try await Task.detached(priority: .userInitiated) {
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                try InputRules.size(size)
+                return try Data(contentsOf: url)
+            }.value
+        }
     }
     func download(_ item: ZenbeelKit.LibraryItem) {
         guard !busy else { return }

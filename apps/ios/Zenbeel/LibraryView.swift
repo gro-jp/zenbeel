@@ -18,6 +18,7 @@ struct LibraryView: View {
     @State private var note = ""
     @State private var fileImporter = false
     @State private var scanner = false
+    @State private var scannedData: Data?
     @State private var photo: PhotosPickerItem?
     @Environment(\.horizontalSizeClass) private var horizontalSize
 
@@ -52,17 +53,25 @@ struct LibraryView: View {
         .task { model.refresh(); model.activity("library", screen: true) }
         .sheet(item: $editor) { editor in editorView(editor) }
         .sheet(item: $model.share) { ShareSheet(payload: $0) }
-        .sheet(isPresented: $scanner) {
+        .sheet(isPresented: $scanner, onDismiss: {
+            if let data = scannedData {
+                scannedData = nil
+                model.reviewUpload("Scan-\(Int(Date().timeIntervalSince1970)).pdf", data: data)
+            }
+        }) {
             DocumentScanner { result in
                 scanner = false
                 switch result {
-                case .success(let data): model.upload("Scan-\(Int(Date().timeIntervalSince1970)).pdf", data: data)
+                case .success(let data): scannedData = data
                 case .failure(let error):
                     if error is CancellationError { model.activity("cancel") }
                     else { model.error = error.localizedDescription }
                 }
             }
         }
+        .sheet(item: Binding(get: { model.draft }, set: { value in
+            if case nil = value { model.cancelUploadReview() }
+        })) { draft in UploadReviewView(draft: draft, model: model) }
         .fileImporter(isPresented: $fileImporter, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
             switch result {
             case .success(let urls): if let url = urls.first { model.importFile(url) }
@@ -72,15 +81,14 @@ struct LibraryView: View {
         .onChange(of: photo) { _, photo in
             guard let photo else { return }
             model.activity("import_photo")
-            Task {
-                do {
-                    if let data = try await photo.loadTransferable(type: Data.self) {
-                        let suffix = photo.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
-                        model.upload("Photo-\(Int(Date().timeIntervalSince1970)).\(suffix)", data: data)
-                    }
-                    self.photo = nil
-                } catch { model.error = error.localizedDescription }
+            let suffix = photo.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
+            model.prepareUpload("Photo-\(Int(Date().timeIntervalSince1970)).\(suffix)") {
+                guard let data = try await photo.loadTransferable(type: Data.self) else {
+                    throw ClientError.invalid("This photo could not be opened.")
+                }
+                return data
             }
+            self.photo = nil
         }
         .confirmationDialog(selected?.name ?? "File", isPresented: $showActions, titleVisibility: .visible) {
             if let item = selected {
@@ -127,11 +135,11 @@ struct LibraryView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         if model.folder != nil { Button("All files") { model.folder = nil; model.refresh() }.accessibilityIdentifier("all_files") }
-                        Button { name = ""; note = ""; editor = .note; model.activity("new_note") } label: { Label("New note", systemImage: "square.and.pencil") }.accessibilityIdentifier("new_note").disabled(uploads.hasPending)
+                        Button { name = ""; note = ""; editor = .note; model.activity("new_note") } label: { Label("New note", systemImage: "square.and.pencil") }.accessibilityIdentifier("new_note").disabled(model.hasUnconfirmedWork)
                         if model.folder == nil { Button { name = ""; editor = .folder; model.activity("new_folder") } label: { Label("Folder", systemImage: "folder.badge.plus") }.accessibilityIdentifier("new_folder") }
-                        Button { fileImporter = true; model.activity("import_file") } label: { Label("Import file", systemImage: "square.and.arrow.up") }.accessibilityIdentifier("import_file").disabled(uploads.hasPending)
-                        PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo") }.accessibilityIdentifier("import_photo").disabled(uploads.hasPending)
-                        if VNDocumentCameraViewController.isSupported { Button { scanner = true; model.activity("scan") } label: { Label("Scan", systemImage: "doc.viewfinder") }.accessibilityIdentifier("scan_document").disabled(uploads.hasPending) }
+                        Button { fileImporter = true; model.activity("import_file") } label: { Label("Import file", systemImage: "square.and.arrow.up") }.accessibilityIdentifier("import_file").disabled(model.hasUnconfirmedWork)
+                        PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo") }.accessibilityIdentifier("import_photo").disabled(model.hasUnconfirmedWork)
+                        if VNDocumentCameraViewController.isSupported { Button { scanner = true; model.activity("scan") } label: { Label("Scan", systemImage: "doc.viewfinder") }.accessibilityIdentifier("scan_document").disabled(model.hasUnconfirmedWork) }
                     }.buttonStyle(.bordered).padding(.horizontal)
                 }.padding(.bottom, 10).disabled(model.busy)
             }
@@ -169,7 +177,7 @@ struct LibraryView: View {
         Form {
             Section("Local workspace") {
                 TextField("http://127.0.0.1:7140", text: $model.address).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("workspace_url")
-                Button("Connect") { model.connect() }.accessibilityIdentifier("connect_workspace").disabled(model.busy || uploads.hasPending)
+                Button("Connect") { model.connect() }.accessibilityIdentifier("connect_workspace").disabled(model.busy || model.hasUnconfirmedWork)
             }
             Section {
                 Text("Run Zenbeel on this Mac for the iOS simulator. A physical device needs a secure tunnel to a local endpoint. Remote authentication will arrive with Keycloak.")

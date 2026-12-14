@@ -14,6 +14,57 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ImportExportTest {
+    @Test fun reviewedRotationsAppearInTheActualPdfInTheChosenOrder() {
+        val image = Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888)
+        val colors = listOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW)
+        for (y in 0 until 80) for (x in 0 until 80) image.setPixel(x, y, colors[(y / 40) * 2 + x / 40])
+        val order = listOf(3, 0, 2, 1)
+        val expected = listOf(
+            listOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW),
+            listOf(Color.BLUE, Color.RED, Color.YELLOW, Color.GREEN),
+            listOf(Color.YELLOW, Color.BLUE, Color.GREEN, Color.RED),
+            listOf(Color.GREEN, Color.YELLOW, Color.RED, Color.BLUE),
+        )
+        val file = File.createTempFile("scan-rotation", ".pdf", InstrumentationRegistry.getInstrumentation().targetContext.cacheDir)
+        try {
+            file.writeBytes(ScanPdf.make(List(4) { image }, order))
+            PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
+                assertEquals(4, renderer.pageCount)
+                order.forEachIndexed { index, turns ->
+                    renderer.openPage(index).use { page ->
+                        val rendered = Bitmap.createBitmap(612, 792, Bitmap.Config.ARGB_8888)
+                        try {
+                            page.render(rendered, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            val corners = listOf(163 to 253, 449 to 253, 163 to 539, 449 to 539)
+                            corners.forEachIndexed { corner, (x, y) ->
+                                val actual = rendered.getPixel(x, y)
+                                val color = expected[turns][corner]
+                                assertEquals(255, Color.alpha(actual))
+                                // Allow two eight-bit levels of rendering/encoding rounding.
+                                // A wrong quadrant differs by 255 in at least one channel.
+                                for (channel in listOf(Color::red, Color::green, Color::blue)) {
+                                    assertTrue("Page $index corner $corner: ${Integer.toHexString(actual)} != ${Integer.toHexString(color)}",
+                                        kotlin.math.abs(channel(actual) - channel(color)) <= 2)
+                                }
+                            }
+                            assertEquals(Color.WHITE, rendered.getPixel(10, 396))
+                        } finally { rendered.recycle() }
+                    }
+                }
+            }
+            assertFalse(image.isRecycled)
+        } finally { file.delete(); image.recycle() }
+    }
+
+    @Test fun pdfRejectsInvalidOrMissingPageRotations() {
+        val image = Bitmap.createBitmap(20, 30, Bitmap.Config.ARGB_8888)
+        try {
+            for (turns in listOf(emptyList(), listOf(-1), listOf(4), listOf(0, 1))) {
+                assertThrows(IllegalArgumentException::class.java) { ScanPdf.make(listOf(image), turns) }
+            }
+        } finally { image.recycle() }
+    }
+
     @Test fun sharedPhotoHasNoLocationOrExifAndDocumentsPreserveBytes() {
         val bitmap = Bitmap.createBitmap(4, 5, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
         val file = File.createTempFile("privacy", ".jpg", InstrumentationRegistry.getInstrumentation().targetContext.cacheDir)

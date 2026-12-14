@@ -433,6 +433,13 @@ async fn web_and_api_cover_real_local_file_operations_and_security() {
         "upload_discard",
         "upload_dismiss",
         "clear_name",
+        "scan_rotate",
+        "scan_move_earlier",
+        "scan_move_later",
+        "upload_review",
+        "upload_review_save",
+        "upload_review_cancel",
+        "upload_destination",
     ] {
         event["action"] = serde_json::json!(action);
         assert_eq!(
