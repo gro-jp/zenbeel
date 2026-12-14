@@ -3,6 +3,9 @@ package org.zenbeel.core
 
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -37,6 +40,8 @@ private class RecoveryTransport(var failUpload: Boolean = false) : HttpTransport
     val requests = mutableListOf<HttpRequest>()
     var beforeUpload: (() -> Unit)? = null
     val uploads get() = requests.filter { it.url.path == "/api/v1/files" }
+    fun actions(name: String) = requests.count { it.url.path == "/api/v1/rum" &&
+        Json.parseToJsonElement(it.body.decodeToString()).jsonObject["action"]?.jsonPrimitive?.content == name }
     override suspend fun send(request: HttpRequest): HttpResult {
         requests += request
         return when (request.url.path) {
@@ -168,8 +173,10 @@ class UploadRecoveryTest {
         assertFalse(session.retry())
         assertFalse(session.submit(client(transport), request()))
         assertFalse(session.cleanup())
+        assertEquals("A failed cleanup action must be traced", 1, transport.actions("upload_cleanup"))
         journal.failClear = false
         assertTrue(session.cleanup())
+        assertEquals(2, transport.actions("upload_cleanup"))
         assertFalse(session.hasPending)
         assertTrue(session.dismiss())
         assertEquals(1, transport.uploads.size)
@@ -182,10 +189,12 @@ class UploadRecoveryTest {
         val session = UploadSession(journal) { LibraryClient(it, transport) }
         assertTrue(session.recover())
         assertFalse(session.discard())
+        assertEquals("A failed discard action must be traced", 1, transport.actions("upload_discard"))
         assertTrue(session.hasPending)
         assertNotNull(journal.bytes)
         journal.failClear = false
         assertTrue(session.discard())
+        assertEquals(2, transport.actions("upload_discard"))
         assertFalse(session.hasPending)
         assertNull(journal.bytes)
         assertTrue(transport.uploads.isEmpty())

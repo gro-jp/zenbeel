@@ -42,6 +42,12 @@ private actor RecoveryTransport: HTTPTransport {
     let journal: RecoveryJournal?
     init(failUpload: Bool = false, journal: RecoveryJournal? = nil) { self.failUpload = failUpload; self.journal = journal }
     var uploads: [URLRequest] { requests.filter { $0.url?.path == "/api/v1/files" } }
+    func actions(_ name: String) throws -> Int {
+        try requests.filter { request in
+            guard request.url?.path == "/api/v1/rum", let body = request.httpBody else { return false }
+            return try JSONDecoder().decode([String: String].self, from: body)["action"] == name
+        }.count
+    }
     func send(_ request: URLRequest) async throws -> HTTPResult {
         requests.append(request)
         switch request.url?.path {
@@ -190,8 +196,10 @@ private actor RecoveryTransport: HTTPTransport {
         #expect(await session.retry() == false)
         #expect(await session.submit(client: try client(transport), request: try request()) == false)
         #expect(await session.cleanup() == false)
+        #expect(try await transport.actions("upload_cleanup") == 1, "A failed cleanup action must be traced")
         await journal.configure()
         #expect(await session.cleanup())
+        #expect(try await transport.actions("upload_cleanup") == 2)
         #expect(!session.hasPending)
         #expect(session.dismiss())
         #expect(await transport.uploads.count == 1)
@@ -206,10 +214,12 @@ private actor RecoveryTransport: HTTPTransport {
         let session = UploadSession(journal: journal) { try LibraryClient(address: $0, transport: transport) }
         #expect(await session.recover())
         #expect(await session.discard() == false)
+        #expect(try await transport.actions("upload_discard") == 1, "A failed discard action must be traced")
         #expect(session.hasPending)
         #expect(await journal.bytes != nil)
         await journal.configure()
         #expect(await session.discard())
+        #expect(try await transport.actions("upload_discard") == 2)
         #expect(!session.hasPending)
         #expect(await journal.bytes == nil)
         #expect(await transport.uploads.isEmpty)
