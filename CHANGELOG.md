@@ -16,6 +16,10 @@ version compatibility.
 - Test-first draft and scan editing coverage, rendered PDF pixel checks, real-picker Appium acceptance and scanner editing through Maestro and Appium.
 - Required OpenTelemetry events for upload review and Android scan editing.
 
+### Fixed
+
+- Native fault-injection acceptance confirms the app has loaded the library through the intended proxy before uploading, verifies workspace URL entry, and retains fault evidence for CI diagnosis.
+
 ## v0.0.5 — 2026-12-14
 
 ### Added

@@ -78,9 +78,8 @@ class NativeLibraryTests(unittest.TestCase):
             self.driver.execute_script('mobile: startActivity', {'intent': 'org.zenbeel.app/.MainActivity', 'flags': '0x10008000', 'wait': True})
         else:
             self.driver.activate_app('org.zenbeel.app')
-        self.tap('settings_tab')
         address = os.environ['ZENBEEL_MOBILE_URL'] if PLATFORM == 'ios' else 'http://127.0.0.1:7140'
-        self.fill('workspace_url', address); self.tap('connect_workspace'); self.tap('library_tab')
+        self.connect_workspace(address)
 
     def element(self, identifier):
         strategy = AppiumBy.ACCESSIBILITY_ID if PLATFORM == 'ios' else AppiumBy.ID
@@ -101,6 +100,20 @@ class NativeLibraryTests(unittest.TestCase):
     def fill(self, identifier, value):
         element = self.element(identifier); element.click(); element.clear(); element.send_keys(value)
 
+    def connect_workspace(self, address, proxy=None):
+        self.tap('settings_tab'); self.fill('workspace_url', address)
+        self.wait.until(lambda _: (self.element('workspace_url').get_attribute('value') if PLATFORM == 'ios'
+                                   else self.element('workspace_url').text) == address,
+                        'Workspace URL entry did not finish')
+        if PLATFORM == 'android' and self.driver.is_keyboard_shown():
+            self.driver.hide_keyboard()
+            self.wait.until(lambda _: not self.driver.is_keyboard_shown())
+        self.tap('connect_workspace')
+        if proxy is not None:
+            self.wait.until(lambda _: proxy.library_connected.is_set(),
+                            'The app did not load the library through the fault workspace')
+        self.tap('library_tab')
+
     def search(self, name):
         self.wait.until(lambda _: self.element('refresh').is_enabled())
         self.fill('search_input', name); self.tap('search_button')
@@ -115,10 +128,13 @@ class NativeLibraryTests(unittest.TestCase):
             adb = str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb') if PLATFORM == 'android' else None
             if adb: subprocess.run([adb, '-s', os.environ['ZENBEEL_DEVICE'], 'reverse', f'tcp:{proxy.port}', f'tcp:{proxy.port}'], check=True, capture_output=True)
             try:
-                self.tap('settings_tab'); self.fill('workspace_url', proxy.address)
-                self.tap('connect_workspace'); self.tap('library_tab')
+                self.connect_workspace(proxy.address, proxy)
                 yield proxy
             finally:
+                evidence = {'address': proxy.address, 'fault': fault, 'library_connected': proxy.library_connected.is_set(),
+                            'injected': proxy.injected, 'uploads': proxy.uploads}
+                directory = Path('artifacts/mobile'); directory.mkdir(parents=True, exist_ok=True)
+                (directory / f'appium-{PLATFORM}-{self._testMethodName}-fault.json').write_text(json.dumps(evidence, indent=2))
                 if adb: subprocess.run([adb, '-s', os.environ['ZENBEEL_DEVICE'], 'reverse', '--remove', f'tcp:{proxy.port}'], check=True, capture_output=True)
 
     def save_note(self, name, text):
@@ -319,10 +335,10 @@ class NativeLibraryTests(unittest.TestCase):
         self.search(item['name']); self.assertTrue(self.element('item_' + item['name']).is_displayed())
 
     def test_offline_error_is_visible_and_connection_can_recover(self):
-        self.tap('settings_tab'); self.fill('workspace_url', 'http://127.0.0.1:1'); self.tap('connect_workspace')
+        self.connect_workspace('http://127.0.0.1:1')
         self.assertTrue(self.element('error_message').is_displayed())
         address = os.environ['ZENBEEL_MOBILE_URL'] if PLATFORM == 'ios' else 'http://127.0.0.1:7140'
-        self.fill('workspace_url', address); self.tap('connect_workspace'); self.tap('library_tab')
+        self.connect_workspace(address)
         self.assertTrue(self.element('new_note').is_displayed())
 
     def tearDown(self):
