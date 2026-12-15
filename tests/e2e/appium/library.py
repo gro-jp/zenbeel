@@ -260,7 +260,14 @@ class NativeLibraryTests(unittest.TestCase):
             self.tap('transfers_tab')
             self.assertIn('5 pending', self.element('transfer_count').text)
             if PLATFORM == 'ios':
-                self.driver.execute_script('mobile: scroll', {'name': 'transfer_' + names[-1]})
+                # SwiftUI materializes rows as the list scrolls. A name-based
+                # scroll cannot find an off-screen row that does not exist yet.
+                for _ in range(5):
+                    rows = self.driver.find_elements(AppiumBy.ACCESSIBILITY_ID, 'transfer_' + names[-1])
+                    if any(row.is_displayed() for row in rows): break
+                    collection = self.driver.find_element(AppiumBy.CLASS_NAME, 'XCUIElementTypeCollectionView')
+                    self.driver.execute_script('mobile: scroll', {'elementId': collection.id, 'direction': 'down'})
+                else: self.fail('The fifth transfer did not become visible after scrolling its list')
             else:
                 self.driver.execute_script('mobile: scroll', {'strategy': 'id', 'selector': 'transfer_' + names[-1], 'maxSwipes': 5})
             self.tap('transfer_' + names[-1])
