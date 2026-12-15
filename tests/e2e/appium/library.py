@@ -20,13 +20,13 @@ from appium.options.android import UiAutomator2Options
 from appium.options.ios import XCUITestOptions
 from appium.webdriver.common.appiumby import AppiumBy
 from selenium.webdriver.support.ui import WebDriverWait
-from selenium.common.exceptions import StaleElementReferenceException
+from selenium.common.exceptions import InvalidArgumentException, StaleElementReferenceException
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'support'))
 from upload_faults import UploadFaultServer
 from native_results import require_passing_unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'scripts/mobile'))
-from upgrade import prepare as prepare_upgrade, CURRENT as CURRENT_PREVIEW
+from upgrade import prepare as prepare_upgrade, CURRENT as CURRENT_PREVIEW, ios_install_in_progress
 
 PLATFORM = os.environ['ZENBEEL_MOBILE_PLATFORM']
 
@@ -170,7 +170,15 @@ class NativeLibraryTests(unittest.TestCase):
         else:
             adb = str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb')
             subprocess.run([adb, '-s', os.environ['ZENBEEL_DEVICE'], 'install', '--no-streaming', '-r', *(['-d'] if downgrade else []), str(path)], check=True, timeout=180)
-        self.driver.activate_app('org.zenbeel.app')
+        def activate_installed(driver):
+            try: driver.activate_app('org.zenbeel.app')
+            except InvalidArgumentException as error:
+                # simctl can finish before SpringBoard releases its install lock.
+                # Retry only that explicit state within the existing UI deadline.
+                if PLATFORM != 'ios' or not ios_install_in_progress(error.msg): raise
+                return False
+            return True
+        self.wait.until(activate_installed, 'The installed app did not become launchable')
 
     def journal_directory(self):
         if PLATFORM == 'android': return 'no_backup/pending-upload-v1'
@@ -371,7 +379,11 @@ class NativeLibraryTests(unittest.TestCase):
                 self.assertEqual(proxy.uploads, [])
                 self.assertEqual(self.items(name), [])
             finally: self.journal_permissions(0o700)
-            self.tap('retry_upload'); self.upload_status('Upload not confirmed')
+            self.tap('retry_upload')
+            self.wait.until(lambda _: proxy.committed.is_set(),
+                            'Retry must reach the server after storage access returns')
+            self.upload_status('Upload not confirmed')
+            self.wait.until(lambda _: self.element('retry_upload').is_enabled())
             self.assertEqual(len(proxy.uploads), 1)
             self.tap('retry_upload'); self.upload_status('Saved')
             self.assertEqual(len(proxy.uploads), 2)

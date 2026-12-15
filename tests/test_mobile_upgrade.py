@@ -18,6 +18,19 @@ COMMIT = 'a' * 40
 
 
 class UpgradeBaselineTests(unittest.TestCase):
+    def test_only_the_ios_installation_busy_error_can_delay_launch(self):
+        busy = ('Error Domain=FBSOpenApplicationServiceErrorDomain Code=1 "Open failed." '
+                'UserInfo={NSUnderlyingError={Error Domain=FBSOpenApplicationErrorDomain Code=6 '
+                '"Application "org.zenbeel.app" is installing or uninstalling, and cannot be launched."}}')
+        self.assertTrue(upgrade.ios_install_in_progress(busy))
+        for message in [busy.replace('Code=6 ', 'Code=60 '),
+                        busy.replace('FBSOpenApplicationErrorDomain', 'OtherErrorDomain'),
+                        busy.replace('org.zenbeel.app', 'org.other.app'),
+                        busy.replace('installing or uninstalling', 'crashing'),
+                        'Application is not installed', 'Invalid application signature', '', None]:
+            with self.subTest(message=message):
+                self.assertFalse(upgrade.ios_install_in_progress(message))
+
     def test_upgrade_uses_the_matching_gradle_debug_store_outside_the_default_home(self):
         with tempfile.TemporaryDirectory() as directory:
             store = Path(directory) / 'runner preferences' / 'debug.keystore'

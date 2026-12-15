@@ -24,6 +24,12 @@ LIMIT = 256 * 1024 * 1024
 PREFIX = 'zenbeel-v0.0.7-ios-simulator'
 
 
+def ios_install_in_progress(message):
+    """WDA exposes SpringBoard's transient installation state inside NSError text."""
+    return isinstance(message, str) and ('Error Domain=FBSOpenApplicationErrorDomain Code=6 '
+            '"Application "org.zenbeel.app" is installing or uninstalling, and cannot be launched."') in message
+
+
 def debug_keystore_from_report(report, certificate):
     """Use the build's signer; SDK preference directories can differ by runner."""
     sections = re.split(r'(?m)^Variant: ', report)[1:]

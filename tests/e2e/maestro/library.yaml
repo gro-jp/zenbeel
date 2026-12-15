@@ -134,11 +134,13 @@ appId: org.zenbeel.app
     when:
       platform: iOS
     commands:
-      - waitForAnimationToEnd:
-          timeout: 10000
       - extendedWaitUntil:
           visible: '^Cancel$'
           timeout: 30000
+      # The system picker loads asynchronously; settle its layout only after
+      # Cancel exists, so a transient one-point accessibility frame is not tapped.
+      - waitForAnimationToEnd:
+          timeout: 10000
       - tapOn:
           text: '^Cancel$'
           enabled: true
