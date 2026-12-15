@@ -28,18 +28,42 @@ class FileJournalDurability : JournalDurability {
 }
 
 /** One encrypted record in app-private, backup-excluded storage. */
-class FileUploadJournal(directory: Path, private val cipher: UploadCipher, private val durability: JournalDurability = FileJournalDurability()) : UploadJournal {
+class FileUploadJournal(directory: Path, cipher: UploadCipher, durability: JournalDurability = FileJournalDurability()) : UploadJournal {
+    private val files = UploadJournalFiles(directory, cipher, durability)
+    override suspend fun load() = withContext(Dispatchers.IO) { files.load() }
+    override suspend fun save(upload: RetainedUpload) = withContext(Dispatchers.IO) { files.save(upload) }
+    override suspend fun clear(requestId: String?) = withContext(Dispatchers.IO) { files.clear(requestId) }
+}
+
+internal data class UploadMetadata(val id: String, val name: String, val destination: String, val workspace: String, val size: Int) {
+    constructor(upload: RetainedUpload) : this(upload.request.id, upload.request.name, upload.destination, upload.workspace, upload.request.size)
+}
+
+/** Synchronous operations allow a queue to hold its lock across several journals. */
+internal class UploadJournalFiles(directory: Path, private val cipher: UploadCipher, private val durability: JournalDurability) {
     private val directory = directory.toAbsolutePath().normalize()
     private val record = this.directory.resolve("pending.enc")
     private var observedDigest: ByteArray? = null
-    private data class Authenticated(val id: String, val ciphertext: ByteArray, val plaintext: ByteArray)
+    private data class Authenticated(val id: String, val ciphertext: ByteArray, val plaintext: ByteArray,
+        val metadata: UploadMetadata, val keyAccess: (() -> Unit)?)
     private var authenticated: Authenticated? = null
 
-    override suspend fun load(): RetainedUpload? = locked {
+    fun metadata(): UploadMetadata? = locked {
+        val cached = authenticated
+        if (cached != null && cached.keyAccess != null && recordDigest()?.contentEquals(cached.ciphertext) == true) {
+            observedDigest = cached.ciphertext
+            cached.keyAccess.invoke()
+            durability.syncFile(record); syncDirectories()
+            cached.metadata
+        } else loadLocked()?.let(::UploadMetadata)
+    }
+
+    fun load(): RetainedUpload? = locked { loadLocked() }
+    private fun loadLocked(): RetainedUpload? {
         observedDigest = null
         authenticated = null
         val encrypted = readRecord()
-        if (encrypted == null) { syncDirectories(); null }
+        return if (encrypted == null) { syncDirectories(); null }
         else {
             observedDigest = digest(encrypted)
             val plaintext = cipher.open(encrypted)
@@ -47,12 +71,12 @@ class FileUploadJournal(directory: Path, private val cipher: UploadCipher, priva
             // Finish publication if the previous process died before syncing the directory.
             durability.syncFile(record)
             syncDirectories()
-            authenticated = Authenticated(upload.request.id, digest(encrypted), digest(plaintext))
+            authenticated = Authenticated(upload.request.id, digest(encrypted), digest(plaintext), UploadMetadata(upload), cipher.keyAccessCheck(encrypted))
             upload
         }
     }
 
-    override suspend fun save(upload: RetainedUpload) = locked {
+    fun save(upload: RetainedUpload) = locked {
         val existing = readRecord()
         if (existing != null) {
             val expected = digest(upload.encode())
@@ -63,7 +87,7 @@ class FileUploadJournal(directory: Path, private val cipher: UploadCipher, priva
             if (!same) require(digest(cipher.open(existing)).contentEquals(expected)) { "Another upload occupies the journal" }
             durability.syncFile(record)
             syncDirectories()
-            authenticated = Authenticated(upload.request.id, encryptedDigest, expected)
+            authenticated = Authenticated(upload.request.id, encryptedDigest, expected, UploadMetadata(upload), cipher.keyAccessCheck(existing))
         } else {
             val plaintext = upload.encode()
             val encrypted = cipher.seal(plaintext)
@@ -78,12 +102,12 @@ class FileUploadJournal(directory: Path, private val cipher: UploadCipher, priva
                 // No copy/delete fallback: a partially published record must never look complete.
                 Files.move(temporary, record, ATOMIC_MOVE)
                 syncDirectories()
-                authenticated = Authenticated(upload.request.id, digest(encrypted), digest(plaintext))
+                authenticated = Authenticated(upload.request.id, digest(encrypted), digest(plaintext), UploadMetadata(upload), cipher.keyAccessCheck(encrypted))
             } finally { runCatching { Files.deleteIfExists(temporary) } }
         }
     }
 
-    override suspend fun clear(requestId: String?) = locked {
+    fun clear(requestId: String?) = locked {
         val existing = readRecord()
         if (existing != null) {
             if (requestId != null) {
@@ -102,6 +126,28 @@ class FileUploadJournal(directory: Path, private val cipher: UploadCipher, priva
     }
 
     private fun digest(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
+    private fun recordDigest(): ByteArray? {
+        val channel = try { FileChannel.open(record, READ, NOFOLLOW_LINKS) }
+        catch (_: NoSuchFileException) { return null }
+        return channel.use {
+            require(Files.isRegularFile(record, NOFOLLOW_LINKS))
+            val length = channel.size()
+            require(length in 0..RetainedUpload.MAX_ENCRYPTED_BYTES.toLong())
+            val hasher = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteBuffer.allocate(8192)
+            var total = 0L
+            while (true) {
+                buffer.clear()
+                val count = channel.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= length) { "The retained copy grew during reading" }
+                buffer.flip(); hasher.update(buffer)
+            }
+            require(total == length) { "The retained copy was truncated" }
+            hasher.digest()
+        }
+    }
     private fun readRecord(): ByteArray? {
         if (!Files.exists(record, NOFOLLOW_LINKS)) {
             // exists() also returns false on access errors; opening distinguishes them from absence.
@@ -124,9 +170,9 @@ class FileUploadJournal(directory: Path, private val cipher: UploadCipher, priva
         durability.syncDirectory(directory.parent)
     }
 
-    private suspend fun <T> locked(operation: () -> T): T = withContext(Dispatchers.IO) {
+    private fun <T> locked(operation: () -> T): T {
         // FileChannel's lock rejects overlapping locks in one JVM instead of waiting.
-        locks.computeIfAbsent(directory.toString()) { ReentrantLock() }.withLock {
+        return locks.computeIfAbsent(directory.toString()) { ReentrantLock() }.withLock {
             Files.createDirectories(directory, PRIVATE_DIRECTORY)
             require(Files.isDirectory(directory, NOFOLLOW_LINKS))
             val lock = directory.resolve(".lock")

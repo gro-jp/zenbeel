@@ -24,6 +24,35 @@ class LibraryUiTest {
         }
         compose.onNodeWithTag(tag).performClick()
     }
+    @Test fun offlineNotesCanBeQueuedInspectedAndIndividuallyDiscarded() {
+        tap("settings_tab")
+        compose.onNodeWithTag("workspace_url").performTextReplacement("http://127.0.0.1:1")
+        tap("connect_workspace")
+        waitFor("error_message")
+        tap("library_tab")
+        val names = listOf("Queue-A-${System.currentTimeMillis()}.txt", "Queue-B-${System.currentTimeMillis()}.txt")
+        for (name in names) {
+            tap("new_note")
+            compose.onNodeWithTag("name_input").performTextInput(name)
+            compose.onNodeWithTag("note_body").performTextInput("Native queued bytes")
+            tap("save_note")
+            waitFor("upload_status")
+        }
+        tap("transfers_tab")
+        compose.onNodeWithTag("transfer_count").assertTextContains("2 pending", substring = true)
+        for (name in names.reversed()) {
+            tap("transfer_$name")
+            tap("discard_upload")
+            tap("confirm_discard_upload")
+        }
+        compose.waitUntil(30000) {
+            compose.onAllNodes(hasTestTag("transfer_count") and hasText("0 pending", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        tap("settings_tab")
+        compose.onNodeWithTag("workspace_url").performTextReplacement("http://127.0.0.1:7140")
+        tap("connect_workspace")
+        tap("library_tab")
+    }
     @Test fun noteRenameTrashRestore() {
         val name = "Compose-${System.currentTimeMillis()}.txt"
         waitFor("new_note")

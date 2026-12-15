@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+appId: org.zenbeel.app
+---
+- launchApp
+- tapOn:
+    id: settings_tab
+    enabled: true
+- tapOn:
+    id: workspace_url
+    point: "90%,50%"
+- eraseText
+- inputText: ${WORKSPACE_URL}
+- assertVisible:
+    id: workspace_url
+    text: ${WORKSPACE_URL}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- tapOn:
+    id: connect_workspace
+    enabled: true
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    notVisible:
+      id: error_message
+    timeout: 15000
+- tapOn:
+    id: library_tab
+    enabled: true
+- tapOn:
+    id: new_note
+    enabled: true
+- tapOn:
+    id: name_input
+- inputText: ${FIRST_NAME}
+- tapOn:
+    id: note_body
+- inputText: First queued original.
+- tapOn:
+    id: save_note
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: upload_status
+      text: Upload not confirmed
+    timeout: 30000
+- tapOn:
+    id: new_note
+    enabled: true
+- tapOn:
+    id: name_input
+- inputText: ${SECOND_NAME}
+- tapOn:
+    id: note_body
+- inputText: Second queued original.
+- tapOn:
+    id: save_note
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: upload_status
+      text: Queued
+    timeout: 30000
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: upload_status
+      text: Upload not confirmed
+    timeout: 30000
+- tapOn:
+    id: transfers_tab
+    enabled: true
+- assertVisible:
+    id: transfer_count
+    text: '2 pending.*'
+- tapOn:
+    id: resume_transfers
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: transfer_count
+      text: '0 pending.*'
+    timeout: 30000
+- assertVisible:
+    id: upload_status
+    text: Saved
+- takeScreenshot: artifacts/mobile/maestro-upload-queue
+- tapOn:
+    id: dismiss_upload
+    enabled: true
+# Relaunching the app already closed the editor and keyboard. A Back-based
+# keyboard dismissal here would leave the app on Android.
+- tapOn:
+    id: settings_tab
+    enabled: true
+- tapOn:
+    id: workspace_url
+    point: "90%,50%"
+- eraseText
+- inputText: ${DIRECT_URL}
+- assertVisible:
+    id: workspace_url
+    text: ${DIRECT_URL}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- tapOn:
+    id: connect_workspace
+    enabled: true
+    retryTapIfNoChange: true
+- tapOn:
+    id: library_tab
+    enabled: true

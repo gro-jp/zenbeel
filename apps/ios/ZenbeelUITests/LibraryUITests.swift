@@ -15,6 +15,30 @@ import XCTest
         app.textFields["search_input"].tap(); app.textFields["search_input"].typeText(name)
         button.tap()
     }
+    func testQueuedOfflineNotesCanBeInspectedAndIndividuallyDiscarded() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--workspace", "http://127.0.0.1:1"]
+        app.launch()
+        let names = ["Queue-A-\(UUID().uuidString.prefix(8)).txt", "Queue-B-\(UUID().uuidString.prefix(8)).txt"]
+        for name in names {
+            tap(app, "new_note")
+            app.textFields["name_input"].tap(); app.textFields["name_input"].typeText(name)
+            app.textViews["note_body"].tap(); app.textViews["note_body"].typeText("Native queued bytes")
+            tap(app, "save_note")
+            XCTAssertTrue(app.staticTexts["upload_status"].waitForExistence(timeout: 20))
+        }
+        tap(app, "transfers_tab")
+        XCTAssertTrue(app.staticTexts["transfer_count"].label.contains("2 pending"))
+        for name in names.reversed() {
+            tap(app, "transfer_\(name)")
+            tap(app, "discard_upload")
+            tap(app, "confirm_discard_upload")
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@", "0 pending"),
+            object: app.staticTexts["transfer_count"])], timeout: 20), .completed)
+    }
     func testNoteRenameTrashRestoreAndOfflineRecovery() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

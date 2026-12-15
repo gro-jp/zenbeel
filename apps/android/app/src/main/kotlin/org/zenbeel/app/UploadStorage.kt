@@ -13,6 +13,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.zenbeel.core.EnvelopeUploadCipher
 import org.zenbeel.core.FileUploadJournal
+import org.zenbeel.core.FileUploadQueue
 import org.zenbeel.core.UploadJournal
 import org.zenbeel.core.UploadKeyProtector
 
@@ -50,6 +51,10 @@ class AndroidUploadKeyProtector(private val alias: String = "org.zenbeel.app.pen
 }
 
 object UploadStorage {
+    fun queue(application: Application): FileUploadQueue = FileUploadQueue(
+        application.noBackupFilesDir.resolve("pending-upload-v1").toPath(),
+        EnvelopeUploadCipher(AndroidUploadKeyProtector()),
+    )
     fun journal(application: Application): UploadJournal = FileUploadJournal(
         application.noBackupFilesDir.resolve("pending-upload-v1").toPath(),
         EnvelopeUploadCipher(AndroidUploadKeyProtector()),

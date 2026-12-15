@@ -31,6 +31,19 @@ jobs:
           path: artifacts/publish
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
+      - name: Prepare the pinned Android signing tools
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'
+      - name: Sign the tested Android payload with the pinned preview certificate
+        env:
+          ZENBEEL_ANDROID_PREVIEW_KEY: ${{ secrets.ZENBEEL_ANDROID_PREVIEW_KEY }}
+          TESTED_COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          version="v$(cat VERSION)"
+          apk="artifacts/publish/zenbeel-$version-android-debug.apk"
+          python3 scripts/mobile/signing.py sign --source "$apk" --output "$apk" --commit "$TESTED_COMMIT"
       - name: Validate provenance and publish the next counter
         env:
           GH_TOKEN: ${{ github.token }}

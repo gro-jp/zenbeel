@@ -32,7 +32,7 @@ public struct UploadRequest: Sendable {
     }
 }
 
-public enum UploadPhase: Sendable { case idle, uploading, failed, saved, blocked }
+public enum UploadPhase: Sendable { case idle, queued, uploading, failed, saved, blocked }
 public struct UploadState: Sendable {
     public let phase: UploadPhase
     public let name: String
@@ -42,7 +42,7 @@ public struct UploadState: Sendable {
     public let workspace: String?
     public let durable: Bool
     public let cleanupPending: Bool
-    public var hasPending: Bool { phase == .uploading || phase == .failed || phase == .blocked || cleanupPending }
+    public var hasPending: Bool { phase == .queued || phase == .uploading || phase == .failed || phase == .blocked || cleanupPending }
     init(phase: UploadPhase = .idle, name: String = "", destination: String = "All files", message: String? = nil,
          receipt: LibraryItem? = nil, workspace: String? = nil, durable: Bool = false, cleanupPending: Bool = false) {
         self.phase = phase; self.name = name; self.destination = destination; self.message = message; self.receipt = receipt
@@ -99,11 +99,11 @@ public struct UploadState: Sendable {
         } catch { return false }
         return await attempt("upload_start")
     }
-    public func retry() async -> Bool {
+    public func retry(action: String = "upload_retry") async -> Bool {
         guard !operating, pending != nil, state.phase == .failed else { return false }
         operating = true; defer { operating = false }
         update(.uploading)
-        return await attempt("upload_retry")
+        return await attempt(action)
     }
     private func update(_ phase: UploadPhase, message: String? = nil, receipt: LibraryItem? = nil, durable: Bool? = nil, cleanupPending: Bool? = nil) {
         state = UploadState(phase: phase, name: state.name, destination: state.destination, message: message,

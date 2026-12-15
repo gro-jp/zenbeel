@@ -85,6 +85,7 @@ record corruption, unwritable storage before transmission, cleanup failure after
 a confirmed save, discard without server deletion, workspace locking and failed
 refreshes. Persistence, recovery and cleanup actions must reach the recording OTLP
 receiver. Native key-store tests verify that recovery never replaces a missing key.
+Queue acceptance also exercises capacity, individual discard, ordered Resume and an in-place upgrade from pinned v0.0.7 binaries. Android upgrade tests re-sign the old payload with the disposable CI debug key; PR jobs never receive the release signer. Queue actions must reach OTLP.
 The Swift license gate checks pinned source, crypto binary hashes and notices in
 the built app; packaging checks dependency notices in both native artifacts.
 Native tests verify image privacy and generated scan PDFs. Physical iOS
@@ -101,6 +102,6 @@ publish sanitized failure diagnostics when the real suites are introduced.
 
 The `Package` matrix builds macOS Intel/Apple Silicon and Linux x64/ARM64 archives. Linux jobs build and test container images; the x64 job creates a kind cluster and runs browser acceptance against the shipped Kubernetes IaC. These jobs are required by **Merge gate**. PR jobs only upload temporary CI artifacts.
 
-A successful CI run for a push to `main` triggers `Release`. That workflow checks out the exact tested SHA, verifies each bundle's provenance and the complete platform set, creates checksums and an annotated sequential tag, uploads a draft release, then publishes it. Published tags/assets are never overwritten. No release job writes to `main`. See [release policy](releases.md).
+A successful CI run for a push to `main` triggers `Release`. That workflow checks out the exact tested SHA, verifies each bundle's provenance and the complete platform set, signs the tested Android APK with the pinned preview certificate while proving every ZIP payload unchanged, creates checksums and an annotated sequential tag, uploads a draft release, then publishes it. Published tags/assets are never overwritten. No release job writes to `main`. See [release policy](releases.md).
 
 GitHub settings are declared in `deploy/github/repository.json`. Run `python3 scripts/github_settings.py` using the authenticated `gro-jp` account to apply them. The script selects that token for its child process without switching the active GitHub account or changing global Git configuration.

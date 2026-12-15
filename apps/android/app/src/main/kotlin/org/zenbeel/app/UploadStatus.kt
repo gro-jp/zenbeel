@@ -19,6 +19,7 @@ import org.zenbeel.core.UploadState
     ElevatedCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(when (state.phase) {
+                UploadPhase.QUEUED -> "Queued"
                 UploadPhase.UPLOADING -> "Uploading"
                 UploadPhase.FAILED -> "Upload not confirmed"
                 UploadPhase.BLOCKED -> "Upload recovery unavailable"
@@ -27,7 +28,7 @@ import org.zenbeel.core.UploadState
             if (state.name.isNotEmpty()) Text("${state.name} · ${state.destination}", maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (state.phase == UploadPhase.UPLOADING) LinearProgressIndicator(Modifier.fillMaxWidth())
             state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("upload_message")) }
-            if (state.phase == UploadPhase.FAILED || state.phase == UploadPhase.BLOCKED) {
+            if (state.phase in setOf(UploadPhase.FAILED, UploadPhase.QUEUED, UploadPhase.BLOCKED)) {
                 if (state.phase == UploadPhase.FAILED) Text(
                     if (state.durable) "Saved on this device. You can close the app and retry later." else "Keep the app open until the local copy can be saved.",
                     style = MaterialTheme.typography.bodySmall,

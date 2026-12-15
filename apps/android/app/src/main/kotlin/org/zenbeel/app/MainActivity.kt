@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun ZenbeelScreen(model: LibraryModel = viewModel()) {
     val upload by model.uploads.state.collectAsState()
+    val transfers by model.uploads.items.collectAsState()
     val context = LocalContext.current
     var editor by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<LibraryItem?>(null) }
@@ -78,16 +79,16 @@ class MainActivity : ComponentActivity() {
         Row {
             if (wide) NavigationRail(Modifier.width(160.dp).fillMaxHeight()) {
                 Text("Zenbeel", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(16.dp))
-                listOf("library" to "Library", "trash" to "Trash", "settings" to "Workspace").forEach { (key, title) ->
+                listOf("library" to "Library", "transfers" to "Transfers", "trash" to "Trash", "settings" to "Workspace").forEach { (key, title) ->
                     NavigationRailItem(selected = model.section == key, onClick = { model.navigate(key) }, icon = { Text(title.take(1)) }, label = { Text(title) }, modifier = Modifier.testTag("${key}_tab"), enabled = !model.busy)
                 }
             }
             Scaffold(
                 modifier = Modifier.weight(1f),
-                topBar = { TopAppBar(title = { Text(if (model.section == "settings") "Workspace" else if (model.section == "trash") "Trash" else model.library?.parent?.name ?: "Your library") }) },
+                topBar = { TopAppBar(title = { Text(if (model.section == "settings") "Workspace" else if (model.section == "trash") "Trash" else if (model.section == "transfers") "Transfers" else model.library?.parent?.name ?: "Your library") }) },
                 bottomBar = {
                     if (!wide) NavigationBar {
-                        listOf("library" to "Library", "trash" to "Trash", "settings" to "Workspace").forEach { (key, title) ->
+                        listOf("library" to "Library", "transfers" to "Transfers", "trash" to "Trash", "settings" to "Workspace").forEach { (key, title) ->
                             NavigationBarItem(selected = model.section == key, onClick = { model.navigate(key) }, icon = { Text(title.take(1)) }, label = { Text(title) }, modifier = Modifier.testTag("${key}_tab"), enabled = !model.busy)
                         }
                     }
@@ -103,9 +104,11 @@ class MainActivity : ComponentActivity() {
                             OutlinedTextField(value = model.address, onValueChange = { model.address = it }, label = { Text("Workspace URL") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true, modifier = Modifier.fillMaxWidth().testTag("workspace_url"))
                             Button(model::connect, enabled = !model.busy && !model.hasUnconfirmedWork, modifier = Modifier.testTag("connect_workspace")) { Text("Connect") }
                             Text("For an emulator or USB device, forward port 7140 with adb reverse tcp:7140 tcp:7140. Remote authentication will arrive with Keycloak.")
-                            Text("After Save, one unconfirmed upload is encrypted on this device. Reopen the app and choose Retry to send it to its original workspace. Retry or discard the local copy before changing workspaces. Unsaved drafts are lost when the app closes.")
+                            Text("After Save, up to 5 pending files (50 MiB total) are encrypted on this device. Open Transfers to resume, retry or discard individual copies. Reopening never sends them automatically. Finish all pending transfers before changing workspaces. Unsaved drafts are lost when the app closes.")
                             Text("Zenbeel · MIT OR Apache-2.0", style = MaterialTheme.typography.bodySmall)
                         }
+                    } else if (model.section == "transfers") {
+                        TransfersView(transfers, model)
                     } else {
                         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(model.search, { model.search = it }, modifier = Modifier.weight(1f).testTag("search_input"), label = { Text("Search filenames") }, singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { model.activity("search"); model.refresh() }))
@@ -114,11 +117,11 @@ class MainActivity : ComponentActivity() {
                         }
                         if (model.section == "library") Row(Modifier.horizontalScroll(rememberScrollState()).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (model.folder != null) OutlinedButton({ model.folder = null; model.refresh() }, modifier = Modifier.testTag("all_files")) { Text("All files") }
-                            Button({ name = ""; note = ""; editor = "note"; model.activity("new_note") }, enabled = !model.busy && !model.hasUnconfirmedWork, modifier = Modifier.testTag("new_note")) { Text("New note") }
+                            Button({ name = ""; note = ""; editor = "note"; model.activity("new_note") }, enabled = model.canAddUpload, modifier = Modifier.testTag("new_note")) { Text("New note") }
                             if (model.folder == null) OutlinedButton({ name = ""; editor = "folder"; model.activity("new_folder") }, enabled = !model.busy, modifier = Modifier.testTag("new_folder")) { Text("Folder") }
-                            OutlinedButton({ model.activity("import_file"); picker.launch(arrayOf("*/*")) }, enabled = !model.busy && !model.hasUnconfirmedWork, modifier = Modifier.testTag("import_file")) { Text("Import file") }
-                            OutlinedButton({ model.activity("import_photo"); photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !model.busy && !model.hasUnconfirmedWork, modifier = Modifier.testTag("import_photo")) { Text("Photo") }
-                            OutlinedButton({ model.activity("scan"); camera.launch(Manifest.permission.CAMERA) }, enabled = !model.busy && !model.hasUnconfirmedWork, modifier = Modifier.testTag("scan_document")) { Text("Scan") }
+                            OutlinedButton({ model.activity("import_file"); picker.launch(arrayOf("*/*")) }, enabled = model.canAddUpload, modifier = Modifier.testTag("import_file")) { Text("Import file") }
+                            OutlinedButton({ model.activity("import_photo"); photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = model.canAddUpload, modifier = Modifier.testTag("import_photo")) { Text("Photo") }
+                            OutlinedButton({ model.activity("scan"); camera.launch(Manifest.permission.CAMERA) }, enabled = model.canAddUpload, modifier = Modifier.testTag("scan_document")) { Text("Scan") }
                         }
                         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (model.library?.items?.isEmpty() == true) item {

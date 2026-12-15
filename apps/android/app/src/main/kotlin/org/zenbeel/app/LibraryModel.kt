@@ -20,18 +20,19 @@ import org.zenbeel.core.LibraryClient
 import org.zenbeel.core.LibraryItem
 import org.zenbeel.core.UploadPhase
 import org.zenbeel.core.UploadRequest
-import org.zenbeel.core.UploadSession
+import org.zenbeel.core.TransferSession
 import org.zenbeel.core.UploadDraft
 
 class LibraryModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("workspace", 0)
     var address by mutableStateOf(preferences.getString("url", "http://127.0.0.1:7140")!!)
     private var client = LibraryClient(address)
-    val uploads = UploadSession(UploadStorage.journal(application))
+    val uploads = TransferSession(UploadStorage.queue(application))
     var draft by mutableStateOf<UploadDraft?>(null)
         private set
     private var draftClient: LibraryClient? = null
     val hasUnconfirmedWork get() = uploads.hasPending || draft != null
+    val canAddUpload get() = !busy && draft == null && uploads.canAdd
     var library by mutableStateOf<Library?>(null)
     var error by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
@@ -47,7 +48,7 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
             try {
                 if (retry) client.activity("upload_recovery_retry")
                 val recovered = uploads.recover()
-                uploads.state.value.workspace?.let {
+                uploads.items.value.firstNotNullOfOrNull { it.entry.workspace }?.let {
                     address = it; client = LibraryClient(it)
                     preferences.edit { putString("url", it) }
                     library = null; folder = null; search = ""
@@ -64,7 +65,7 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
     fun activity(name: String, screen: Boolean = false) { viewModelScope.launch { client.activity(name, screen) } }
     fun navigate(destination: String) {
         section = destination; folder = null; search = ""; activity(destination, true)
-        if (destination != "settings") refresh()
+        if (destination == "library" || destination == "trash") refresh()
     }
     fun connect() {
         if (busy || hasUnconfirmedWork) return
@@ -87,9 +88,10 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
     }
     fun createFolder(name: String) = perform { it.createFolder(name) }
     fun upload(name: String, bytes: ByteArray): Boolean {
-        if (busy || hasUnconfirmedWork) return false
+        if (!canAddUpload) return false
         val request = try { UploadRequest(name, bytes, folder) }
         catch (failure: Exception) { error = failure.message; return false }
+        uploads.validation(request.size, client.workspace)?.let { error = it; return false }
         val destination = library?.parent?.name ?: "All files"
         performUpload { uploads.submit(it, request, destination) }
         return true
@@ -99,7 +101,7 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
         busy = true; error = null
         viewModelScope.launch {
             try {
-                if (operation(api)) {
+                if (operation(api) && uploads.state.value.phase == UploadPhase.SAVED) {
                     try { library = api.library(folder, search, section == "trash") }
                     catch (cancelled: CancellationException) { throw cancelled }
                     catch (_: Exception) { error = "Saved, but the library could not refresh. Use Refresh to update the list." }
@@ -110,13 +112,19 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
         }
     }
     fun retryUpload() {
-        if (uploads.state.value.phase == UploadPhase.FAILED) performUpload { uploads.retry() }
+        if (uploads.state.value.phase in setOf(UploadPhase.FAILED, UploadPhase.QUEUED)) performUpload { uploads.retry() }
+    }
+    fun resumeTransfers() = performUpload { uploads.resume() }
+    fun selectTransfer(key: String) {
+        if (busy) return
+        uploads.select(key); activity("transfer_select")
     }
     fun discardUpload() {
         val blocked = uploads.state.value.phase == UploadPhase.BLOCKED
-        if (blocked || uploads.state.value.phase == UploadPhase.FAILED) perform {
-            uploads.discard()
+        if (blocked || uploads.state.value.phase in setOf(UploadPhase.FAILED, UploadPhase.QUEUED)) performUpload {
+            val removed = uploads.discard()
             if (blocked) it.activity("upload_discard")
+            removed
         }
     }
     fun cleanupUpload() {
@@ -131,19 +139,20 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { api.activity("upload_review", screen = true) }
     }
     fun reviewUpload(name: String, bytes: ByteArray) {
-        if (busy || hasUnconfirmedWork) return
+        if (!canAddUpload) return
         error = null
         try { retainDraft(client, name, bytes, folder, library?.folders ?: emptyList()) }
         catch (failure: Exception) { error = failure.message }
     }
     fun saveUploadReview(name: String, destination: String?) {
-        if (busy || uploads.hasPending) return
+        if (busy) return
         val reviewed = draft ?: return
         val api = draftClient ?: return
         activity("upload_review_save")
         try {
             val request = reviewed.request(name, destination)
             val label = reviewed.destination(destination)
+            uploads.validation(request.size, api.workspace)?.let { error = it; return }
             draft = null; draftClient = null
             performUpload(api) { uploads.submit(it, request, label) }
         } catch (failure: Exception) { error = failure.message }
@@ -159,7 +168,7 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
     fun restore(item: LibraryItem) = perform { it.restore(item.id) }
     fun open(item: LibraryItem) { activity("open_item"); folder = item.id; search = ""; refresh() }
     fun importFile(uri: Uri) {
-        if (busy || hasUnconfirmedWork) return
+        if (!canAddUpload) return
         val resolver = getApplication<Application>().contentResolver
         val destination = folder
         val folders = library?.folders ?: emptyList()
