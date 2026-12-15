@@ -16,6 +16,9 @@ version compatibility.
 - Queue TDD, device memory-bound tests, Maestro/Appium batch and restart coverage, and upgrades from pinned v0.0.7 app binaries.
 - Required queue telemetry and authenticated metadata inspection without repeated Android file decryption.
 
+### Fixed
+
+- iPhone search dismisses the keyboard so file actions remain accessible below the transfer status.
 
 ## v0.0.7 — 2026-12-14
 

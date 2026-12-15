@@ -14,6 +14,9 @@ import XCTest
         if app.buttons["clear_search"].exists { tap(app, "clear_search") }
         app.textFields["search_input"].tap(); app.textFields["search_input"].typeText(name)
         button.tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "count == 0"), object: app.keyboards)], timeout: 5), .completed,
+            "Searching must dismiss the keyboard so file rows remain accessible.")
     }
     func testQueuedOfflineNotesCanBeInspectedAndIndividuallyDiscarded() throws {
         continueAfterFailure = false

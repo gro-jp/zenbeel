@@ -20,6 +20,7 @@ struct LibraryView: View {
     @State private var scanner = false
     @State private var scannedData: Data?
     @State private var photo: PhotosPickerItem?
+    @FocusState private var searchFocused: Bool
     @Environment(\.horizontalSizeClass) private var horizontalSize
 
     init(model: LibraryModel) {
@@ -162,11 +163,11 @@ struct LibraryView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Search filenames", text: $model.search).textInputAutocapitalization(.never)
                     .autocorrectionDisabled().submitLabel(.search).accessibilityIdentifier("search_input")
-                    .onSubmit { model.activity("search"); model.refresh() }
+                    .focused($searchFocused).onSubmit { searchLibrary() }
                 if !model.search.isEmpty {
                     Button { model.search = ""; model.activity("search") } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel("Clear search").accessibilityIdentifier("clear_search")
                 }
-                Button { model.activity("search"); model.refresh() } label: { Image(systemName: "arrow.right.circle") }.accessibilityLabel("Search").accessibilityIdentifier("search_button")
+                Button { searchLibrary() } label: { Image(systemName: "arrow.right.circle") }.accessibilityLabel("Search").accessibilityIdentifier("search_button")
                 Button { model.activity("refresh"); model.refresh() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Refresh").accessibilityIdentifier("refresh")
             }.padding().background(.background, in: RoundedRectangle(cornerRadius: 14)).padding()
             if model.section == "library" {
@@ -210,6 +211,11 @@ struct LibraryView: View {
             Text("\(model.library?.totalFiles ?? 0) files · encrypted originals · up to 25 MiB per file")
                 .font(.caption).foregroundStyle(.secondary).padding(.bottom, 10)
         }
+    }
+    private func searchLibrary() {
+        searchFocused = false
+        model.activity("search")
+        model.refresh()
     }
     private var settings: some View {
         Form {
