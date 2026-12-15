@@ -24,6 +24,25 @@ LIMIT = 256 * 1024 * 1024
 PREFIX = 'zenbeel-v0.0.7-ios-simulator'
 
 
+def debug_keystore_from_report(report, certificate):
+    """Use the build's signer; SDK preference directories can differ by runner."""
+    sections = re.split(r'(?m)^Variant: ', report)[1:]
+    debug = [section for section in sections if section.splitlines()[0].strip() == 'debug']
+    if len(debug) != 1 or not re.fullmatch('[0-9a-f]{64}', certificate):
+        raise ValueError('One matching Gradle debug signing configuration is required')
+    fields = {}
+    for field in ['Config', 'Store', 'Alias', 'SHA-256']:
+        values = re.findall(r'^' + field + r': (.+)$', debug[0], re.MULTILINE)
+        if len(values) != 1: raise ValueError('Incomplete or ambiguous Gradle debug signing report')
+        fields[field] = values[0].strip()
+    path = Path(fields['Store'])
+    if (fields['Config'] != 'debug' or fields['Alias'].lower() != 'androiddebugkey'
+            or fields['SHA-256'].replace(':', '').lower() != certificate
+            or not path.is_absolute() or not path.is_file()):
+        raise ValueError('Gradle debug keystore is missing or does not match the tested APK')
+    return path
+
+
 def verify_baseline(path, platform, digest, commit):
     if platform not in BASELINES or not re.fullmatch('[0-9a-f]{64}', digest) or not re.fullmatch('[0-9a-f]{40}', commit):
         raise ValueError('A pinned native baseline is required')
@@ -80,8 +99,12 @@ def prepare(platform):
         # over each other. Production preview secrets never enter PR tests.
         environment = dict(os.environ, ZENBEEL_TEST_KEY_PASS='android')
         for name in ['ZENBEEL_ANDROID_PREVIEW_KEY', 'GH_TOKEN', 'GITHUB_TOKEN']: environment.pop(name, None)
+        project = ROOT / 'apps/android'
+        report = run([project / 'gradlew', '--no-daemon', '--console', 'plain', '-p', project,
+                      ':app:signingReport'], env=environment).decode()
+        keystore = debug_keystore_from_report(report, certificates[0])
         result = directory / 'android-upgrade-baseline.apk'
-        run([tools / 'apksigner', 'sign', '--ks', Path.home() / '.android/debug.keystore',
+        run([tools / 'apksigner', 'sign', '--ks', keystore,
              '--ks-key-alias', 'androiddebugkey', '--ks-pass', 'env:ZENBEEL_TEST_KEY_PASS',
              '--key-pass', 'env:ZENBEEL_TEST_KEY_PASS', '--min-sdk-version', '26',
              '--v1-signing-enabled', 'false', '--v2-signing-enabled', 'true', '--v3-signing-enabled', 'true',

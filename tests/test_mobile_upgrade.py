@@ -18,6 +18,30 @@ COMMIT = 'a' * 40
 
 
 class UpgradeBaselineTests(unittest.TestCase):
+    def test_upgrade_uses_the_matching_gradle_debug_store_outside_the_default_home(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = Path(directory) / 'runner preferences' / 'debug.keystore'
+            store.parent.mkdir(); store.write_bytes(b'disposable debug key')
+            certificate = 'ab' * 32
+            report = ('Variant: release\nConfig: release\nStore: /unrelated/release.jks\n'
+                      'Alias: release\n----------\nVariant: debug\nConfig: debug\n'
+                      f'Store: {store}\nAlias: AndroidDebugKey\nSHA-256: ' + ':'.join(['AB'] * 32) + '\n'
+                      '----------\nVariant: debugAndroidTest\nConfig: debug\nStore: /ignored/test.jks\n')
+            self.assertEqual(upgrade.debug_keystore_from_report(report, certificate), store)
+
+    def test_upgrade_rejects_missing_ambiguous_or_mismatched_debug_signers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = Path(directory) / 'debug.keystore'; store.write_bytes(b'disposable debug key')
+            certificate = 'ab' * 32
+            report = f'Variant: debug\nConfig: debug\nStore: {store}\nAlias: AndroidDebugKey\nSHA-256: {certificate}\n'
+            for invalid in [report + report, report.replace('Variant: debug', 'Variant: release'),
+                            report.replace('AndroidDebugKey', 'production'),
+                            report.replace(certificate, 'cd' * 32),
+                            report.replace(str(store), 'relative/debug.keystore'),
+                            report.replace(str(store), str(store.with_name('missing.keystore')))]:
+                with self.subTest(report=invalid), self.assertRaises(ValueError):
+                    upgrade.debug_keystore_from_report(invalid, certificate)
+
     def test_android_baseline_requires_both_pinned_bytes_and_source_commit(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'baseline.apk'
