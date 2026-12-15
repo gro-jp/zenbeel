@@ -9,6 +9,7 @@ struct UploadStatusView: View {
     private var title: String {
         switch state.phase {
         case .idle: ""
+        case .queued: "Queued"
         case .uploading: "Uploading"
         case .failed: "Upload not confirmed"
         case .blocked: "Upload recovery unavailable"
@@ -23,7 +24,7 @@ struct UploadStatusView: View {
                 if !state.name.isEmpty { Text("\(state.name) · \(state.destination)").font(.subheadline).lineLimit(1) }
                 if state.phase == .uploading { ProgressView().frame(maxWidth: .infinity, alignment: .leading) }
                 if let message = state.message { Text(message).font(.caption).accessibilityIdentifier("upload_message") }
-                if state.phase == .failed || state.phase == .blocked {
+                if state.phase == .failed || state.phase == .queued || state.phase == .blocked {
                     if state.phase == .failed {
                         Text(state.durable ? "Saved on this device. You can close the app and retry later." : "Keep the app open until the local copy can be saved.")
                             .font(.caption).foregroundStyle(.secondary)

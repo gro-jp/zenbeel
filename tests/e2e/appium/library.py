@@ -20,11 +20,13 @@ from appium.options.android import UiAutomator2Options
 from appium.options.ios import XCUITestOptions
 from appium.webdriver.common.appiumby import AppiumBy
 from selenium.webdriver.support.ui import WebDriverWait
-from selenium.common.exceptions import StaleElementReferenceException
+from selenium.common.exceptions import InvalidArgumentException, StaleElementReferenceException
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'support'))
 from upload_faults import UploadFaultServer
 from native_results import require_passing_unittest
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'scripts/mobile'))
+from upgrade import prepare as prepare_upgrade, CURRENT as CURRENT_PREVIEW, ios_install_in_progress
 
 PLATFORM = os.environ['ZENBEEL_MOBILE_PLATFORM']
 
@@ -45,6 +47,7 @@ def prepare_ios_photo():
 class NativeLibraryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.upgrade_baseline = prepare_upgrade(PLATFORM)
         if PLATFORM == 'ios':
             cls.photo_bytes = prepare_ios_photo()
             options = XCUITestOptions().load_capabilities({
@@ -160,6 +163,23 @@ class NativeLibraryTests(unittest.TestCase):
         self.driver.terminate_app('org.zenbeel.app')
         self.driver.activate_app('org.zenbeel.app')
 
+    def install_preview(self, path, downgrade=False):
+        self.driver.terminate_app('org.zenbeel.app')
+        if PLATFORM == 'ios':
+            subprocess.run(['xcrun', 'simctl', 'install', os.environ['ZENBEEL_DEVICE'], str(path)], check=True, timeout=120)
+        else:
+            adb = str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb')
+            subprocess.run([adb, '-s', os.environ['ZENBEEL_DEVICE'], 'install', '--no-streaming', '-r', *(['-d'] if downgrade else []), str(path)], check=True, timeout=180)
+        def activate_installed(driver):
+            try: driver.activate_app('org.zenbeel.app')
+            except InvalidArgumentException as error:
+                # simctl can finish before SpringBoard releases its install lock.
+                # Retry only that explicit state within the existing UI deadline.
+                if PLATFORM != 'ios' or not ios_install_in_progress(error.msg): raise
+                return False
+            return True
+        self.wait.until(activate_installed, 'The installed app did not become launchable')
+
     def journal_directory(self):
         if PLATFORM == 'android': return 'no_backup/pending-upload-v1'
         container = subprocess.check_output(['xcrun', 'simctl', 'get_app_container', os.environ['ZENBEEL_DEVICE'], 'org.zenbeel.app', 'data'], text=True).strip()
@@ -171,18 +191,36 @@ class NativeLibraryTests(unittest.TestCase):
         # leave a binary writer waiting forever. No PTY keeps ciphertext exact.
         return subprocess.run([adb, '-s', os.environ['ZENBEEL_DEVICE'], 'shell', '-T', 'run-as', 'org.zenbeel.app', *args], check=True, timeout=15, **kwargs)
 
+    def record_paths(self):
+        root = self.journal_directory()
+        if PLATFORM == 'ios': return sorted(root.rglob('pending.enc'))
+        paths = self.device_command('find', root, '-type', 'f', '-name', 'pending.enc', capture_output=True).stdout.decode().splitlines()
+        assert all(path.startswith(root + '/') and '..' not in Path(path).parts for path in paths)
+        return sorted(paths)
+
+    def encrypted_records(self):
+        return {str(path): path.read_bytes() if PLATFORM == 'ios' else self.device_command('cat', path, capture_output=True).stdout
+                for path in self.record_paths()}
+
     def encrypted_record(self):
-        if PLATFORM == 'ios': return (self.journal_directory() / 'pending.enc').read_bytes()
-        return self.device_command('cat', self.journal_directory() + '/pending.enc', capture_output=True).stdout
+        records = self.encrypted_records()
+        self.assertEqual(len(records), 1, 'This scenario must retain exactly one encrypted request')
+        return next(iter(records.values()))
 
     def write_encrypted_record(self, encrypted):
-        if PLATFORM == 'ios': (self.journal_directory() / 'pending.enc').write_bytes(encrypted)
-        else: self.device_command('tee', self.journal_directory() + '/pending.enc', input=encrypted, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        paths = self.record_paths(); self.assertEqual(len(paths), 1)
+        if PLATFORM == 'ios': paths[0].write_bytes(encrypted)
+        else: self.device_command('tee', paths[0], input=encrypted, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
     def journal_permissions(self, mode):
         assert mode in {0o500, 0o700}
-        if PLATFORM == 'ios': self.journal_directory().chmod(mode)
-        else: self.device_command('chmod', format(mode, 'o'), self.journal_directory(), capture_output=True)
+        root = self.journal_directory()
+        if PLATFORM == 'ios':
+            for directory in [*root.glob('queue-*'), root]: directory.chmod(mode)
+        else:
+            directories = self.device_command('find', root, '-type', 'd', capture_output=True).stdout.decode().splitlines()
+            assert all(path == root or path.startswith(root + '/queue-') for path in directories)
+            for directory in reversed(directories): self.device_command('chmod', format(mode, 'o'), directory, capture_output=True)
 
     def test_upload_retry_preserves_a_committed_file_and_workspace(self):
         name = 'Retry-' + uuid.uuid4().hex[:10] + '.txt'
@@ -192,7 +230,7 @@ class NativeLibraryTests(unittest.TestCase):
             encrypted = self.encrypted_record()
             self.assertNotIn(content.encode(), encrypted)
             self.assertNotIn(name.encode(), encrypted)
-            self.assertFalse(self.element('new_note').is_enabled())
+            self.assertTrue(self.element('new_note').is_enabled(), 'A durable pending file leaves room for another queued file')
             self.tap('discard_upload'); self.tap('cancel_discard_upload')
             self.assertTrue(self.element('retry_upload').is_enabled())
             self.tap('settings_tab'); self.set_workspace_address('http://127.0.0.1:1')
@@ -200,7 +238,7 @@ class NativeLibraryTests(unittest.TestCase):
             self.reopen_app()
             self.upload_status('Upload not confirmed')
             self.assertEqual(len(proxy.uploads), 1, 'Recovery must wait for an explicit Retry')
-            self.assertFalse(self.element('new_note').is_enabled())
+            self.assertTrue(self.element('new_note').is_enabled())
             self.tap('settings_tab')
             recovered_address = self.element('workspace_url').get_attribute('value') if PLATFORM == 'ios' else self.element('workspace_url').text
             self.assertEqual(recovered_address, proxy.address, 'Recovery must restore the original workspace')
@@ -217,6 +255,94 @@ class NativeLibraryTests(unittest.TestCase):
             with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/files/' + items[0]['id'] + '/download', timeout=5) as response:
                 self.assertEqual(response.read(), content.encode())
             self.driver.save_screenshot(str(Path('artifacts/mobile') / f'appium-{PLATFORM}-upload-retry.png'))
+
+    def test_queue_capacity_discard_restart_and_serial_resume_preserve_each_request(self):
+        names = ['Batch-' + uuid.uuid4().hex[:8] + '-' + str(index) + '.txt' for index in range(5)]
+        with self.fault_workspace() as proxy:
+            for index, name in enumerate(names):
+                self.save_note(name, 'Queued original ' + str(index))
+                self.upload_status('Upload not confirmed' if index == 0 else 'Queued')
+            self.assertEqual(len(proxy.uploads), 1, 'Adding queued files must never retry existing work')
+            self.assertFalse(self.element('new_note').is_enabled(), 'The sixth file must be blocked at capacity')
+            self.assertEqual(len(self.encrypted_records()), 5)
+            self.tap('transfers_tab')
+            self.assertIn('5 pending', self.element('transfer_count').text)
+            if PLATFORM == 'ios':
+                # SwiftUI materializes rows as the list scrolls. A name-based
+                # scroll cannot find an off-screen row that does not exist yet.
+                for _ in range(5):
+                    rows = self.driver.find_elements(AppiumBy.ACCESSIBILITY_ID, 'transfer_' + names[-1])
+                    if any(row.is_displayed() for row in rows): break
+                    collection = self.driver.find_element(AppiumBy.CLASS_NAME, 'XCUIElementTypeCollectionView')
+                    self.driver.execute_script('mobile: scroll', {'elementId': collection.id, 'direction': 'down'})
+                else: self.fail('The fifth transfer did not become visible after scrolling its list')
+            else:
+                self.driver.execute_script('mobile: scroll', {'strategy': 'id', 'selector': 'transfer_' + names[-1], 'maxSwipes': 5})
+            self.tap('transfer_' + names[-1])
+            self.tap('discard_upload'); self.tap('cancel_discard_upload')
+            self.assertEqual(len(self.encrypted_records()), 5)
+            self.tap('discard_upload'); self.tap('confirm_discard_upload')
+            self.wait.until(lambda _: '4 pending' in self.element('transfer_count').text)
+            before = self.encrypted_records()
+            self.assertEqual(len(before), 4)
+            self.assertEqual(self.items(names[-1]), [], 'Discarding an unsent file must not upload it')
+            self.reopen_app(); self.upload_status('Upload not confirmed')
+            self.assertEqual(self.encrypted_records(), before, 'Recovery must not rewrite retained ciphertext')
+            self.assertEqual(len(proxy.uploads), 1, 'Process restart must not automatically transmit any file')
+            self.assertTrue(self.element('new_note').is_enabled())
+            self.tap('transfers_tab')
+            # Lose the first result again: Resume must stop before the second file.
+            with proxy.lock: proxy.injected = False
+            self.tap('resume_transfers'); self.upload_status('Upload not confirmed')
+            self.wait.until(lambda _: self.element('resume_transfers').is_enabled())
+            self.assertEqual(len(proxy.uploads), 2)
+            self.assertEqual(self.encrypted_records(), before)
+            self.tap('resume_transfers')
+            self.wait.until(lambda _: '0 pending' in self.element('transfer_count').text)
+            self.upload_status('Saved')
+            self.assertEqual(len(proxy.uploads), 6)
+            self.assertEqual(len({attempt['key'] for attempt in proxy.uploads[:3]}), 1)
+            self.assertEqual(len({attempt['digest'] for attempt in proxy.uploads[:3]}), 1)
+            self.assertEqual(len({attempt['key'] for attempt in proxy.uploads}), 4)
+            self.assertEqual(self.encrypted_records(), {})
+            for index, name in enumerate(names[:-1]):
+                saved = self.items(name); self.assertEqual(len(saved), 1)
+                with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/files/' + saved[0]['id'] + '/download', timeout=5) as response:
+                    self.assertEqual(response.read(), ('Queued original ' + str(index)).encode())
+            self.driver.save_screenshot(str(Path('artifacts/mobile') / f'appium-{PLATFORM}-transfers.png'))
+
+    def test_v007_pending_upload_survives_an_in_place_upgrade(self):
+        name = 'Upgrade-' + uuid.uuid4().hex[:10] + '.txt'
+        second = 'After-' + name
+        self.install_preview(self.upgrade_baseline, downgrade=True)
+        try:
+            with self.fault_workspace() as proxy:
+                self.save_note(name, 'Retained by the published v0.0.7 app.'); self.upload_status('Upload not confirmed')
+                legacy = self.encrypted_record()
+                self.assertEqual(len(self.record_paths()), 1)
+                self.assertEqual(str(self.record_paths()[0]), str(self.journal_directory()) + '/pending.enc')
+                self.install_preview(CURRENT_PREVIEW[PLATFORM])
+                self.upload_status('Upload not confirmed')
+                self.assertEqual(self.encrypted_record(), legacy, 'Upgrade must retain the v0.0.7 ciphertext and device key')
+                self.assertEqual(len(proxy.uploads), 1, 'Upgrade recovery must not upload automatically')
+                self.save_note(second, 'Queued after the upgrade.'); self.upload_status('Queued')
+                self.assertEqual(len(self.encrypted_records()), 2)
+                self.assertIn(legacy, self.encrypted_records().values())
+                self.assertEqual(len(proxy.uploads), 1)
+                self.tap('transfers_tab'); self.tap('resume_transfers')
+                self.wait.until(lambda _: '0 pending' in self.element('transfer_count').text)
+                self.upload_status('Saved')
+                self.assertEqual(len(proxy.uploads), 3)
+                self.assertEqual(proxy.uploads[0], proxy.uploads[1], 'Legacy Retry must keep its request ID, bytes and receipt')
+                self.assertNotEqual(proxy.uploads[1]['key'], proxy.uploads[2]['key'])
+                self.assertEqual(self.encrypted_records(), {})
+                for filename, content in [(name, b'Retained by the published v0.0.7 app.'), (second, b'Queued after the upgrade.')]:
+                    saved = [item for item in self.items(filename) if item['name'] == filename]
+                    self.assertEqual(len(saved), 1)
+                    with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/files/' + saved[0]['id'] + '/download', timeout=5) as response:
+                        self.assertEqual(response.read(), content)
+        finally:
+            self.install_preview(CURRENT_PREVIEW[PLATFORM])
 
     def test_corrupt_recovery_is_visible_and_keeps_the_original_copy(self):
         name = 'Recovery-' + uuid.uuid4().hex[:10] + '.txt'
@@ -253,7 +379,11 @@ class NativeLibraryTests(unittest.TestCase):
                 self.assertEqual(proxy.uploads, [])
                 self.assertEqual(self.items(name), [])
             finally: self.journal_permissions(0o700)
-            self.tap('retry_upload'); self.upload_status('Upload not confirmed')
+            self.tap('retry_upload')
+            self.wait.until(lambda _: proxy.committed.is_set(),
+                            'Retry must reach the server after storage access returns')
+            self.upload_status('Upload not confirmed')
+            self.wait.until(lambda _: self.element('retry_upload').is_enabled())
             self.assertEqual(len(proxy.uploads), 1)
             self.tap('retry_upload'); self.upload_status('Saved')
             self.assertEqual(len(proxy.uploads), 2)

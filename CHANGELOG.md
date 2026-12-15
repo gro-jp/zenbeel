@@ -6,6 +6,20 @@ version compatibility.
 
 ## Unreleased
 
+## v0.0.8 — 2026-12-15
+
+### Added
+
+- Native Transfers screens with a five-file, 50 MiB encrypted queue, explicit serial Resume, per-file Retry and confirmed Discard; reopening never uploads automatically.
+- Immutable originals, workspace binding, capacity and concurrency checks, fail-closed recovery, and in-place reading of the v0.0.7 journal.
+- Stable Android preview signing with a pinned repository certificate, private key bootstrap/backup, and verification that signing preserves every tested APK entry.
+- Queue TDD, device memory-bound tests, Maestro/Appium batch and restart coverage, and upgrades from pinned v0.0.7 app binaries.
+- Required queue telemetry and authenticated metadata inspection without repeated Android file decryption.
+
+### Fixed
+
+- iPhone search dismisses the keyboard so file actions remain accessible below the transfer status.
+
 ## v0.0.7 — 2026-12-14
 
 ### Added

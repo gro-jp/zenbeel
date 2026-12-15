@@ -62,8 +62,10 @@ required_actions |= {('mobile.action', action) for action in (
     'upload_review_save', 'upload_review_cancel', 'upload_destination', 'clear_name',
     'upload_persisted', 'upload_persist_failed', 'upload_recovered', 'upload_recovery_failed',
     'upload_recovery_retry', 'upload_cleanup',
+    'transfer_queued', 'transfer_resume', 'transfer_select',
 )}
 required_actions.add(('mobile.screen', 'upload_review'))
+required_actions.add(('mobile.screen', 'transfers'))
 
 for _ in range(90):
     linked, events, actions, sessions, logs, metrics = inspect()

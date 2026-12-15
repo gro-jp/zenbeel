@@ -87,6 +87,22 @@ private struct JournalFixture {
         #expect(try await journal.load() == nil)
     }
 
+    @Test func clearCannotRemoveChangedCiphertextEvenWithTheSameRequestID() async throws {
+        let fixture = JournalFixture(); defer { fixture.remove() }
+        let source = try upload()
+        let journal = FileUploadJournal(directory: fixture.root, cipher: cipher())
+        try await journal.save(source); _ = try await journal.load()
+        let replacement = try RetainedUpload(workspace: source.workspace, destination: source.destination,
+            request: UploadRequest(name: source.request.name, bytes: Data("different bytes".utf8), folder: source.request.folder, id: source.request.id))
+        let path = fixture.root.appendingPathComponent("pending.enc")
+        let encrypted = try cipher().seal(replacement.encode()); try encrypted.write(to: path)
+        await #expect(throws: (any Error).self) { try await journal.clear(requestID: source.request.id) }
+        #expect(try Data(contentsOf: path) == encrypted)
+        _ = try await journal.load()
+        try await journal.clear(requestID: source.request.id)
+        #expect(try await journal.load() == nil)
+    }
+
     @Test func failedDurabilityBarriersAreReportedAndPublishedBytesRemainRecoverable() async throws {
         let fixture = JournalFixture(); defer { fixture.remove() }; let root = fixture.root
         let source = try upload(); let sync = FailingDurability()

@@ -9,7 +9,7 @@ private enum Editor: String, Identifiable { case folder, note, rename, move; var
 
 struct LibraryView: View {
     @ObservedObject var model: LibraryModel
-    @ObservedObject private var uploads: UploadSession
+    @ObservedObject private var uploads: TransferSession
     @State private var editor: Editor?
     @State private var selected: ZenbeelKit.LibraryItem?
     @State private var showActions = false
@@ -20,6 +20,7 @@ struct LibraryView: View {
     @State private var scanner = false
     @State private var scannedData: Data?
     @State private var photo: PhotosPickerItem?
+    @FocusState private var searchFocused: Bool
     @Environment(\.horizontalSizeClass) private var horizontalSize
 
     init(model: LibraryModel) {
@@ -44,10 +45,10 @@ struct LibraryView: View {
                     Text(error).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
                         .padding().background(.red.opacity(0.06)).accessibilityIdentifier("error_message")
                 }
-                if model.section == "settings" { settings } else { library }
+                if model.section == "settings" { settings } else if model.section == "transfers" { transfers } else { library }
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle(model.section == "settings" ? "Workspace" : model.section == "trash" ? "Trash" : model.library?.parent?.name ?? "Your library")
+            .navigationTitle(model.section == "settings" ? "Workspace" : model.section == "trash" ? "Trash" : model.section == "transfers" ? "Transfers" : model.library?.parent?.name ?? "Your library")
             .toolbar { if model.busy { ProgressView().accessibilityLabel("Working") } }
         }
         .task { model.refresh(); model.activity("library", screen: true) }
@@ -108,15 +109,53 @@ struct LibraryView: View {
     }
     @ViewBuilder private var navigation: some View {
         nav("Library", icon: "folder", section: "library")
+        nav("Transfers", icon: "arrow.up.doc", section: "transfers")
         nav("Trash", icon: "trash", section: "trash")
         nav("Workspace", icon: "gearshape", section: "settings")
     }
     private func nav(_ title: String, icon: String, section: String) -> some View {
         Button { model.navigate(section); compactColumn = .detail } label: {
-            Label(title, systemImage: icon).font(.subheadline.weight(model.section == section ? .semibold : .regular))
-                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if horizontalSize == .compact {
+                    VStack(spacing: 4) { Image(systemName: icon); Text(title).font(.caption) }
+                } else { Label(title, systemImage: icon) }
+            }.font(.subheadline.weight(model.section == section ? .semibold : .regular))
+                .padding(8).frame(maxWidth: .infinity, alignment: horizontalSize == .compact ? .center : .leading)
                 .background(model.section == section ? Color.accentColor.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 12))
         }.accessibilityIdentifier("\(section)_tab").disabled(model.busy)
+    }
+    private var transfers: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(uploads.pendingCount) pending · \(ByteCountFormatter.string(fromByteCount: Int64(uploads.pendingBytes), countStyle: .binary)) of 50 MiB")
+                    .font(.headline).accessibilityIdentifier("transfer_count")
+                Text("Up to 5 files, 25 MiB each. Select a transfer to retry or discard its local copy. Resume sends files one at a time and stops if a result cannot be confirmed.").font(.caption).foregroundStyle(.secondary)
+                Button("Resume transfers") { model.resumeTransfers() }.buttonStyle(.borderedProminent)
+                    .disabled(model.busy || uploads.pendingCount == 0).accessibilityIdentifier("resume_transfers")
+            }.padding(.horizontal).padding(.top)
+            List {
+                if uploads.items.isEmpty { Text("No pending transfers. Import a file or create a note in Library.") }
+                ForEach(uploads.items) { item in
+                    Button { model.selectTransfer(item.id) } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(item.entry.name).font(.headline).foregroundStyle(.primary)
+                            Text(item.entry.destination).font(.caption).foregroundStyle(.secondary)
+                            Text(transferTitle(item)).font(.subheadline)
+                        }.padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }.disabled(model.busy).accessibilityIdentifier("transfer_\(item.entry.name)")
+                }
+            }.listStyle(.insetGrouped)
+        }
+    }
+    private func transferTitle(_ item: TransferItem) -> String {
+        switch item.state.phase {
+        case .idle: "Ready"
+        case .queued: "Queued"
+        case .uploading: "Uploading"
+        case .failed: "Upload not confirmed"
+        case .blocked: "Recovery unavailable"
+        case .saved: item.state.cleanupPending ? "Saved · local cleanup needed" : "Saved"
+        }
     }
     private var library: some View {
         VStack(spacing: 0) {
@@ -124,22 +163,22 @@ struct LibraryView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Search filenames", text: $model.search).textInputAutocapitalization(.never)
                     .autocorrectionDisabled().submitLabel(.search).accessibilityIdentifier("search_input")
-                    .onSubmit { model.activity("search"); model.refresh() }
+                    .focused($searchFocused).onSubmit { searchLibrary() }
                 if !model.search.isEmpty {
                     Button { model.search = ""; model.activity("search") } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel("Clear search").accessibilityIdentifier("clear_search")
                 }
-                Button { model.activity("search"); model.refresh() } label: { Image(systemName: "arrow.right.circle") }.accessibilityLabel("Search").accessibilityIdentifier("search_button")
+                Button { searchLibrary() } label: { Image(systemName: "arrow.right.circle") }.accessibilityLabel("Search").accessibilityIdentifier("search_button")
                 Button { model.activity("refresh"); model.refresh() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Refresh").accessibilityIdentifier("refresh")
             }.padding().background(.background, in: RoundedRectangle(cornerRadius: 14)).padding()
             if model.section == "library" {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         if model.folder != nil { Button("All files") { model.folder = nil; model.refresh() }.accessibilityIdentifier("all_files") }
-                        Button { name = ""; note = ""; editor = .note; model.activity("new_note") } label: { Label("New note", systemImage: "square.and.pencil") }.accessibilityIdentifier("new_note").disabled(model.hasUnconfirmedWork)
+                        Button { name = ""; note = ""; editor = .note; model.activity("new_note") } label: { Label("New note", systemImage: "square.and.pencil") }.accessibilityIdentifier("new_note").disabled(!model.canAddUpload)
                         if model.folder == nil { Button { name = ""; editor = .folder; model.activity("new_folder") } label: { Label("Folder", systemImage: "folder.badge.plus") }.accessibilityIdentifier("new_folder") }
-                        Button { fileImporter = true; model.activity("import_file") } label: { Label("Import file", systemImage: "square.and.arrow.up") }.accessibilityIdentifier("import_file").disabled(model.hasUnconfirmedWork)
-                        PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo") }.accessibilityIdentifier("import_photo").disabled(model.hasUnconfirmedWork)
-                        if VNDocumentCameraViewController.isSupported { Button { scanner = true; model.activity("scan") } label: { Label("Scan", systemImage: "doc.viewfinder") }.accessibilityIdentifier("scan_document").disabled(model.hasUnconfirmedWork) }
+                        Button { fileImporter = true; model.activity("import_file") } label: { Label("Import file", systemImage: "square.and.arrow.up") }.accessibilityIdentifier("import_file").disabled(!model.canAddUpload)
+                        PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo") }.accessibilityIdentifier("import_photo").disabled(!model.canAddUpload)
+                        if VNDocumentCameraViewController.isSupported { Button { scanner = true; model.activity("scan") } label: { Label("Scan", systemImage: "doc.viewfinder") }.accessibilityIdentifier("scan_document").disabled(!model.canAddUpload) }
                     }.buttonStyle(.bordered).padding(.horizontal)
                 }.padding(.bottom, 10).disabled(model.busy)
             }
@@ -173,6 +212,11 @@ struct LibraryView: View {
                 .font(.caption).foregroundStyle(.secondary).padding(.bottom, 10)
         }
     }
+    private func searchLibrary() {
+        searchFocused = false
+        model.activity("search")
+        model.refresh()
+    }
     private var settings: some View {
         Form {
             Section("Local workspace") {
@@ -181,7 +225,7 @@ struct LibraryView: View {
             }
             Section {
                 Text("Run Zenbeel on this Mac for the iOS simulator. A physical device needs a secure tunnel to a local endpoint. Remote authentication will arrive with Keycloak.")
-                Text("After Save, one unconfirmed upload is encrypted on this device. Reopen the app and choose Retry to send it to its original workspace. Retry or discard the local copy before changing workspaces. Unsaved drafts are lost when the app closes.")
+                Text("After Save, up to 5 pending files (50 MiB total) are encrypted on this device. Open Transfers to resume, retry or discard individual copies. Reopening never sends them automatically. Finish all pending transfers before changing workspaces. Unsaved drafts are lost when the app closes.")
                 Text("Zenbeel · MIT OR Apache-2.0")
             }.font(.callout).foregroundStyle(.secondary)
         }

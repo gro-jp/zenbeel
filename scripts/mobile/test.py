@@ -59,34 +59,44 @@ def validate_maestro_report(log):
     ):
         raise SystemExit('Maestro failed, skipped a flow, or discovered zero tests')
 
-def maestro_retry(platform, device):
+def maestro_retry(platform, device, queued=False):
     sys.path.insert(0, str(ROOT / 'tests/e2e/support'))
     from upload_faults import UploadFaultServer
     base = os.environ['ZENBEEL_MOBILE_URL']
     direct = base if platform == 'ios' else 'http://127.0.0.1:7140'
     name = 'MaestroRetry-' + uuid.uuid4().hex[:10] + '.txt'
-    log = ROOT / 'artifacts/mobile' / ('maestro-retry-' + platform + '.log')
+    second = 'Second-' + name
+    flow = 'upload-queue' if queued else 'upload-retry'
+    log = ROOT / 'artifacts/mobile' / ('maestro-' + flow + '-' + platform + '.log')
     env = dict(os.environ, MAESTRO_CLI_NO_ANALYTICS='1', MAESTRO_DRIVER_STARTUP_TIMEOUT='180000')
     with UploadFaultServer(base) as proxy:
         adb = str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb') if platform == 'android' else None
         if adb: subprocess.run([adb, '-s', device, 'reverse', f'tcp:{proxy.port}', f'tcp:{proxy.port}'], check=True, capture_output=True)
         try:
-            command([os.environ['ZENBEEL_MAESTRO'], '--device', device, 'test', '--debug-output', str(log.parent / ('maestro-retry-' + platform + '-debug')),
+            command([os.environ['ZENBEEL_MAESTRO'], '--device', device, 'test', '--debug-output', str(log.parent / (flow + '-' + platform + '-debug')),
                      '--format', 'junit', '--output', str(log.with_suffix('.xml')), '-e', 'NOTE_NAME=' + name,
-                     '-e', 'WORKSPACE_URL=' + proxy.address, '-e', 'DIRECT_URL=' + direct, 'tests/e2e/maestro/upload-retry.yaml'], log, env=env)
+                     '-e', 'FIRST_NAME=' + name, '-e', 'SECOND_NAME=' + second,
+                     '-e', 'WORKSPACE_URL=' + proxy.address, '-e', 'DIRECT_URL=' + direct, 'tests/e2e/maestro/' + flow + '.yaml'], log, env=env)
             validate_maestro_report(log)
-            assert proxy.injected and len(proxy.uploads) == 2, 'The flow must explicitly retry one interrupted result'
-            keys = {attempt['key'] for attempt in proxy.uploads}
+            assert proxy.injected and len(proxy.uploads) == (3 if queued else 2), 'Only explicit Retry or Resume may send retained files'
+            keys = {attempt['key'] for attempt in proxy.uploads[:2]}
             assert len(keys) == 1 and None not in keys
             uuid.UUID(next(iter(keys)))
-            assert len({attempt['digest'] for attempt in proxy.uploads}) == 1, 'Retry changed the retained upload'
+            assert len({attempt['digest'] for attempt in proxy.uploads[:2]}) == 1, 'Retry changed the retained upload'
             assert proxy.uploads[0]['receipt'] == proxy.uploads[1]['receipt'], 'Retry changed the saved item'
             with urllib.request.urlopen(base + '/api/v1/items?q=' + urllib.parse.quote(name), timeout=5) as response:
-                items = json.load(response)['items']
+                items = [item for item in json.load(response)['items'] if item['name'] == name]
             assert len(items) == 1 and items[0]['id'] == proxy.uploads[0]['receipt']['id']
             with urllib.request.urlopen(base + '/files/' + items[0]['id'] + '/download', timeout=5) as response:
-                assert response.read() == b'Retained through a lost response.'
-            print(f'{platform}: explicit native Retry verified one saved file and unchanged bytes.')
+                assert response.read() == (b'First queued original.' if queued else b'Retained through a lost response.')
+            if queued:
+                assert proxy.uploads[2]['key'] != proxy.uploads[0]['key']
+                with urllib.request.urlopen(base + '/api/v1/items?q=' + urllib.parse.quote(second), timeout=5) as response:
+                    items = json.load(response)['items']
+                assert len(items) == 1 and items[0]['id'] == proxy.uploads[2]['receipt']['id']
+                with urllib.request.urlopen(base + '/files/' + items[0]['id'] + '/download', timeout=5) as response:
+                    assert response.read() == b'Second queued original.'
+            print(f'{platform}: {flow} verified distinct receipts and unchanged original bytes.')
         finally:
             if adb: subprocess.run([adb, '-s', device, 'reverse', '--remove', f'tcp:{proxy.port}'], check=True, capture_output=True)
 
@@ -118,11 +128,15 @@ def suite(name):
         if name.startswith('maestro-retry-'):
             maestro_retry(platform, device)
             return
+        if name.startswith('maestro-queue-'):
+            maestro_retry(platform, device, queued=True)
+            return
         address = os.environ['ZENBEEL_MOBILE_URL'] if platform == 'ios' else 'http://127.0.0.1:7140'
         env = dict(os.environ, MAESTRO_CLI_NO_ANALYTICS='1', MAESTRO_DRIVER_STARTUP_TIMEOUT='180000')
         command([os.environ['ZENBEEL_MAESTRO'], '--device', device, 'test', '--debug-output', str(log.parent / (name + '-debug')), '--format', 'junit', '--output', str(log.with_suffix('.xml')), '-e', 'NOTE_NAME=Maestro-' + uuid.uuid4().hex[:8] + '.txt', '-e', 'WORKSPACE_URL=' + address, 'tests/e2e/maestro/library.yaml'], log, env=env)
         validate_maestro_report(log)
         maestro_retry(platform, device)
+        maestro_retry(platform, device, queued=True)
     elif name.startswith('appium-'):
         subprocess.run([sys.executable, str(ROOT / 'scripts/mobile/appium.py')], check=True)
     else: raise SystemExit('Unknown native suite: ' + name)

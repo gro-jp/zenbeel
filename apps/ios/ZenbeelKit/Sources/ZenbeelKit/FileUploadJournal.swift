@@ -25,8 +25,19 @@ private func journalFailure() -> ClientError {
 }
 
 /// A private, backup-excluded, single-record journal. Only encrypted bytes touch disk.
-/// The actor serializes one instance; flock also protects independent instances/processes.
 public actor FileUploadJournal: UploadJournal {
+    private let files: UploadJournalFiles
+    public init(directory: URL, cipher: any UploadCipher, durability: any JournalDurability = FileJournalDurability()) {
+        files = UploadJournalFiles(directory: directory, cipher: cipher, durability: durability)
+    }
+    public func load() throws -> RetainedUpload? { try files.load() }
+    public func save(_ upload: RetainedUpload) throws { try files.save(upload) }
+    public func clear(requestID: String?) throws { try files.clear(requestID: requestID) }
+}
+
+/// Synchronous file operations let a queue hold one process lock across several journals.
+/// Each owner serializes access; flock also protects independent instances/processes.
+final class UploadJournalFiles {
     private let directory: URL
     private let cipher: any UploadCipher
     private let durability: any JournalDurability
@@ -59,6 +70,7 @@ public actor FileUploadJournal: UploadJournal {
                 guard try RetainedUpload.decode(cipher.open(existing)).encode() == plaintext else { throw journalFailure() }
                 try durability.syncFile(record)
                 try syncDirectories()
+                observedDigest = digest(existing)
                 return
             }
             let encrypted = try cipher.seal(plaintext)
@@ -76,12 +88,14 @@ public actor FileUploadJournal: UploadJournal {
             try handle.close()
             guard Darwin.rename(temporary.path, record.path) == 0 else { throw journalFailure() }
             try syncDirectories()
+            observedDigest = digest(encrypted)
         }
     }
 
     public func clear(requestID: String?) throws {
         try locked {
             if let existing = try readRecord() {
+                if let observedDigest, observedDigest != digest(existing) { throw journalFailure() }
                 if let requestID {
                     guard try RetainedUpload.decode(cipher.open(existing)).request.id == requestID else { throw journalFailure() }
                 } else {

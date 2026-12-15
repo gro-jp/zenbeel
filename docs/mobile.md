@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
 # Native mobile preview
 
-Zenbeel includes Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. The v0.0.7 previews add encrypted [upload recovery after app termination](upload-recovery.md), alongside upload review, Android scan editing and explicit Retry using the [server upload contract](upload-retries.md). Both apps talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
+Zenbeel includes Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. The v0.0.8 previews add a bounded [transfer queue](upload-queue.md) and encrypted recovery, alongside upload review, Android scan editing and explicit Retry using the [server upload contract](upload-retries.md). Both apps talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
 
 ## Available operations
 
@@ -9,34 +9,38 @@ Browse and search filenames, create a single-level folder or text note, import a
 
 Imports, photos and completed scans open **Review upload** before sending any file bytes. Edit the filename and choose **All files** or an existing folder, then choose **Save**. Invalid names leave the source available for correction. **Cancel** discards the local draft without uploading it. The draft and its destination choices belong to the workspace where the source was selected; changing workspaces stays disabled while reviewing.
 
-This preview requires a connection. Notes, imports and scans show **Uploading**, **Upload not confirmed** or **Saved**. After an unconfirmed upload, **Retry** sends the same retained bytes, filename, folder and request ID to the original workspace. It does not create a second file if the first request already saved. New uploads and changing workspaces stay disabled until the upload is confirmed and its local copy removed, or the user discards the local copy. Browsing and refreshing remain available.
+After **Save**, each request is encrypted and durably stored before sending file bytes. The queue holds up to five pending files and 50 MiB total, with a 25 MiB limit per file. Save attempts a file immediately when the queue is empty; otherwise it adds a **Queued** file without retrying earlier requests. Notes can be queued offline. Imports still require review and explicit Save. Browsing the server requires a connection.
 
-After **Save**, the app encrypts and durably stores one request before transmitting a file. Once the screen confirms it is saved on this device, it survives closing the app or operating-system termination. Reopening restores the original workspace and waits for an explicit **Retry**. If local saving fails, no upload is sent: keep the app open, correct storage access, and retry. Corruption or an unavailable device key shows **Upload recovery unavailable** and preserves the record for **Retry recovery** or an explicit discard.
+Open **Transfers** to see queued, uploading, unconfirmed and saved requests. **Resume transfers** sends one file at a time in queue order and stops at the first uncertain result or unresolved cleanup. Select a row to **Retry** or discard just that copy. Retry preserves its bytes, filename, folder and request ID, so an already saved request does not create a duplicate. Changing workspaces stays disabled until every pending copy is resolved. Adding files stays available while capacity remains, unless recovery, local saving or cleanup needs attention.
+
+Reopening restores the original workspace and copies, then waits for explicit Retry or Resume. It never uploads automatically. If local saving fails, no upload is sent: keep the app open, correct storage access and retry. Corruption or an unavailable device key shows **Upload recovery unavailable** and preserves the record for **Retry recovery** or explicit discard. Unsaved drafts and unfinished scanner pages remain in memory.
 
 **Discard local copy** asks for confirmation and removes only the retained request. It does not delete a server file. Once a receipt is confirmed, **Saved** remains visible even if refreshing the list or removing the local copy fails. **Remove local copy** retries cleanup without another upload. If cleanup has not finished when the app closes, reopening may ask Retry to verify the original receipt. A rename, move or Trash action performed elsewhere is not undone by Retry. See [storage, encryption and recovery limits](upload-recovery.md).
 
-Uploads require server v0.0.4 or later with the advertised retry capability. Use the matching current server release for complete native action telemetry, including persistence, recovery, review and scan editing. Older servers without retry support receive no file bytes from these clients; upgrade the server and choose Retry. Other mutations are not automatically retried after an uncertain result. Background sync, resumable uploads, offline caches, FileProvider/DocumentsProvider mounts, incoming share extensions, Android quad detection/de-skew, OCR and advanced scanner editing remain future work. VisionKit camera capture needs supported physical Apple hardware; simulator CI tests multi-page PDF assembly and image privacy, but cannot exercise the physical camera.
+Uploads require server v0.0.4 or later with the advertised retry capability. Use the matching current server release for complete native action telemetry, including queue, persistence, recovery, review and scan editing. Older servers without retry support receive no file bytes from these clients; upgrade the server and choose Retry. Other mutations are not automatically retried after an uncertain result. Background sync, resumable uploads, offline caches, FileProvider/DocumentsProvider mounts, incoming share extensions, Android quad detection/de-skew, OCR and advanced scanner editing remain future work. VisionKit camera capture needs supported physical Apple hardware; simulator CI tests multi-page PDF assembly and image privacy, but cannot exercise the physical camera.
 
 Android scans stay in memory. Tap a thumbnail to review it, rotate it clockwise by 90 degrees, move it earlier or later, or remove it. Thumbnails, the full preview and exported PDF follow the same rotation and order. **Save PDF** builds the document and opens **Review upload**; the file is sent only after the final **Save**. Cancelling or leaving the scanner discards the pending scan without uploading. Images are sampled to at most 1600 pixels on either edge, and the PDF must fit the existing 25 MiB upload limit. There is no draft recovery after the app closes.
 
 ## Run Android
 
-Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.7-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
+Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.8-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
 
 ```sh
-adb install zenbeel-v0.0.7-android-debug.apk
+adb install -r zenbeel-v0.0.8-android-debug.apk
 adb reverse tcp:7140 tcp:7140
 adb shell am start -n org.zenbeel.app/.MainActivity
 ```
 
-Select a device explicitly with `adb -s SERIAL` when more than one is attached. The default workspace is `http://127.0.0.1:7140`. USB debugging is required for a physical Android device. The published APK is a development preview signed with an ephemeral CI debug key, not a Play Store release. A later build may require uninstalling the previous preview. Complete or discard pending uploads first: uninstalling removes local app data and can make a local-only request unrecoverable. The server's files are unaffected. Reproducible production signing will be configured separately with maintainer-owned signing credentials.
+Select a device explicitly with `adb -s SERIAL` when more than one is attached. The default workspace is `http://127.0.0.1:7140`. USB debugging is required for a physical Android device. Starting with v0.0.8, Android previews use a stable repository certificate. Verify its fingerprint using the [signing guide](android-signing.md); subsequent previews can update in place with `adb install -r`. These remain development previews, not Play Store packages.
+
+The v0.0.7 and earlier APKs used disposable CI keys. Android may reject their first update with a certificate mismatch. Finish pending uploads in the old app before choosing to uninstall it: uninstalling clears local app data and keys and can permanently lose an unsent file. Server files are unaffected. CI tests data-preserving v0.0.7 upgrades with a shared disposable test certificate; it does not claim the old published certificate matches the stable signer.
 
 ## Run iOS
 
-The release contains `zenbeel-v0.0.7-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
+The release contains `zenbeel-v0.0.8-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
 
 ```sh
-xcrun simctl install booted zenbeel-v0.0.7-ios-simulator/Zenbeel.app
+xcrun simctl install booted zenbeel-v0.0.8-ios-simulator/Zenbeel.app
 xcrun simctl launch booted org.zenbeel.app --workspace http://127.0.0.1:7140
 ```
 
@@ -74,11 +78,11 @@ xcodebuild -project apps/ios/Zenbeel.xcodeproj -scheme Zenbeel \
 
 Every PR runs native unit tests, real-server integration tests, XCTest/Compose instrumentation, Maestro **and** Appium for **both** platforms. Missing infrastructure, skipped instrumentation cases, and zero discovered tests fail the gate. The GitHub workflow provisions its PostgreSQL database, Rust process, recording OTLP receiver and disposable devices, and cleans up only what it owns. Linux deployment/browser lanes independently verify real ClickStack ingestion.
 
-The native clients propagate `traceparent` and `rum.sessionId`. The acceptance gate requires linked native/request spans, screen/action spans, logs and metrics in actual server OTLP exports, including persistence, recovery, recovery failure, recovery retry, cleanup, upload review, destination selection, cancellation, start, failure, retry, save, discard and dismiss, plus Android scan rotation and reordering. Filenames, note contents, request IDs and document bytes are excluded from telemetry attributes.
+The native clients propagate `traceparent` and `rum.sessionId`. The acceptance gate requires linked native/request spans, screen/action spans, logs and metrics in actual server OTLP exports, including Transfers navigation, queueing, selection, Resume, persistence, recovery, recovery failure, recovery retry, cleanup, upload review, destination selection, cancellation, start, failure, retry, save, discard and dismiss, plus Android scan rotation and reordering. Filenames, note contents, request IDs and document bytes are excluded from telemetry attributes.
 
 Appium exercises the real Android document picker and iOS Photos picker, proving Cancel and invalid metadata send no file, then checking the chosen filename, folder and exact downloaded bytes. Android Maestro and Appium exercise scanner editing and final confirmation. Native PDF tests render the actual output and check pixel colors, page order and rotations. VisionKit's physical camera is outside simulator coverage.
 
-Both Maestro and Appium exercise a test-only HTTP proxy that allows the real server to save an upload, then withholds its successful response. Both harnesses terminate and reopen the app before Retry. Acceptance verifies an explicit Retry sends the identical request ID and multipart bytes, returns the same receipt and leaves exactly one downloadable file. Appium also checks corrupted-record recovery, unwritable storage before transmission, cleanup failure after a confirmed save, workspace locking, discard without server deletion, and a failed library refresh after success. No fault-injection endpoint is included in the application.
+Both Maestro and Appium exercise a test-only HTTP proxy that allows the real server to save an upload, then withholds its successful response. Both harnesses terminate and reopen the app before Retry. Acceptance verifies an explicit Retry sends the identical request ID and multipart bytes, returns the same receipt and leaves exactly one downloadable file. Appium also checks corrupted-record recovery, unwritable storage before transmission, cleanup failure after a confirmed save, workspace locking, discard without server deletion, and a failed library refresh after success. Both harnesses also verify ordered multi-file Resume after restart. Appium fills the queue, checks capacity, cancels and confirms individual discard, stops Resume on a lost response, and upgrades pinned v0.0.7 binaries in place with a pending encrypted request. No fault-injection endpoint is included in the application.
 
 To reproduce a device lane locally, build the Rust server and native app first, create a Python virtual environment, and run the following. Choose `ios` or `android`, and use a temporary directory outside the repository for automation tools:
 

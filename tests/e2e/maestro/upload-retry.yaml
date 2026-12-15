@@ -48,7 +48,7 @@ appId: org.zenbeel.app
     timeout: 30000
 - assertVisible:
     id: new_note
-    enabled: false
+    enabled: true
 - stopApp
 - launchApp:
     clearState: false
@@ -59,7 +59,7 @@ appId: org.zenbeel.app
     timeout: 30000
 - assertVisible:
     id: new_note
-    enabled: false
+    enabled: true
 - tapOn:
     id: retry_upload
     enabled: true

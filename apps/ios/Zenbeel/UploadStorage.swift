@@ -38,6 +38,10 @@ struct KeychainUploadKeyProvider: UploadKeyProvider {
 }
 
 enum UploadStorage {
+    static func queue() -> FileUploadQueue {
+        FileUploadQueue(directory: URL.applicationSupportDirectory.appendingPathComponent("pending-upload-v1"),
+                        cipher: EnvelopeUploadCipher(keyProvider: KeychainUploadKeyProvider()))
+    }
     static func journal() -> FileUploadJournal {
         FileUploadJournal(directory: URL.applicationSupportDirectory.appendingPathComponent("pending-upload-v1"),
                           cipher: EnvelopeUploadCipher(keyProvider: KeychainUploadKeyProvider()))

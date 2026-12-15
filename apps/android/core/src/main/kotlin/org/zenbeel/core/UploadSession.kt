@@ -28,13 +28,13 @@ class UploadRequest private constructor(rawName: String, bytes: ByteArray, folde
     }
 }
 
-enum class UploadPhase { IDLE, UPLOADING, FAILED, SAVED, BLOCKED }
+enum class UploadPhase { IDLE, QUEUED, UPLOADING, FAILED, SAVED, BLOCKED }
 data class UploadState(
     val phase: UploadPhase = UploadPhase.IDLE, val name: String = "", val destination: String = "All files",
     val message: String? = null, val receipt: LibraryItem? = null,
     val workspace: String? = null, val durable: Boolean = false, val cleanupPending: Boolean = false,
 ) {
-    val hasPending get() = phase == UploadPhase.UPLOADING || phase == UploadPhase.FAILED || phase == UploadPhase.BLOCKED || cleanupPending
+    val hasPending get() = phase == UploadPhase.QUEUED || phase == UploadPhase.UPLOADING || phase == UploadPhase.FAILED || phase == UploadPhase.BLOCKED || cleanupPending
 }
 
 /** One durable request. Recovery never starts a file transmission automatically. */
@@ -82,12 +82,12 @@ class UploadSession(private val journal: UploadJournal, private val clientFactor
         } finally { mutex.unlock() }
     }
 
-    suspend fun retry(): Boolean {
+    suspend fun retry(action: String = "upload_retry"): Boolean {
         if (!mutex.tryLock()) return false
         try {
             if (pending == null || current.value.phase != UploadPhase.FAILED) return false
             current.value = current.value.copy(phase = UploadPhase.UPLOADING, message = null)
-            return attempt("upload_retry")
+            return attempt(action)
         } finally { mutex.unlock() }
     }
 

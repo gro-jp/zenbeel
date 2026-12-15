@@ -13,10 +13,12 @@ import time
 def output(*args, **kwargs): return subprocess.check_output(args, text=True, **kwargs).strip()
 def run(*args, **kwargs): return subprocess.run(args, check=True, **kwargs)
 
-def available_android_serial(adb):
-    device = 'emulator-5560'
+def available_android_serial(adb, port=5560):
+    if not 5554 <= port <= 5682 or port % 2:
+        raise SystemExit('Emulator console ports must be even numbers from 5554 through 5682.')
+    device = f'emulator-{port}'
     if any(line.split()[0] == device for line in output(adb, 'devices').splitlines() if line.strip()):
-        raise SystemExit('Emulator port 5560 is already occupied; its device is not owned by this run.')
+        raise SystemExit(f'Emulator port {port} is already occupied; its device is not owned by this run.')
     return device
 
 def start(state, target):
@@ -40,12 +42,13 @@ def start(state, target):
         abi = 'arm64-v8a' if platform.system() == 'Darwin' and platform.machine() == 'arm64' else 'x86_64'
         image = 'system-images;android-35;default;' + abi
         run(str(sdk / 'cmdline-tools/latest/bin/sdkmanager'), 'platform-tools', 'emulator', 'platforms;android-35', 'build-tools;35.0.0', image, timeout=900)
-        device = available_android_serial(adb)
+        port = int(os.environ.get('ZENBEEL_EMULATOR_PORT', '5560'))
+        device = available_android_serial(adb, port)
         avd = state / 'avd'; avd.mkdir(exist_ok=True)
         env['ANDROID_AVD_HOME'] = str(avd)
         run(str(sdk / 'cmdline-tools/latest/bin/avdmanager'), 'create', 'avd', '--force', '--name', 'Zenbeel_CI', '--package', image, '--device', 'pixel_7', input='no\n', text=True, env=env)
         with (state / 'emulator.log').open('w') as log:
-            process = subprocess.Popen([str(sdk / 'emulator/emulator'), '-avd', 'Zenbeel_CI', '-port', '5560', '-no-window', '-no-audio', '-no-snapshot', '-no-boot-anim', '-gpu', 'swiftshader', '-feature', '-Vulkan', '-cores', '2', '-memory', '2048', '-camera-back', 'emulated', '-camera-front', 'emulated'], env=env, stdout=log, stderr=log, start_new_session=True)
+            process = subprocess.Popen([str(sdk / 'emulator/emulator'), '-avd', 'Zenbeel_CI', '-port', str(port), '-no-window', '-no-audio', '-no-snapshot', '-no-boot-anim', '-gpu', 'swiftshader', '-feature', '-Vulkan', '-cores', '2', '-memory', '2048', '-camera-back', 'emulated', '-camera-front', 'emulated'], env=env, stdout=log, stderr=log, start_new_session=True)
         owner.write_text(json.dumps({'platform': target, 'device': device, 'pid': process.pid, 'adb': str(sdk / 'platform-tools/adb')}))
         for _ in range(180):
             if process.poll() is not None: raise SystemExit('Android emulator exited; inspect emulator.log')

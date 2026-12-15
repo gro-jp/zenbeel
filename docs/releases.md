@@ -37,3 +37,5 @@ The first release is v0.0.1. Subsequent counters are allocated with `scripts/rel
 `Release readiness` remains a read-only manual preview of the next counter. All source/version changes go through PRs; administrators and release automation have no direct-push bypass to main.
 
 Starting with v0.0.2, the complete release set also requires the tested Android development APK and universal Intel/Apple Silicon iOS simulator bundle. APK provenance is embedded in `assets/SOURCE_COMMIT`; the iOS archive includes `SOURCE_COMMIT`. Mobile preview distribution and signing limits are described in [the mobile guide](mobile.md).
+
+Starting with v0.0.8, Release signs the tested Android APK using the repository-scoped preview key. It verifies the pinned certificate, every ZIP entry and source provenance before checksumming. Signing is deterministic and does not rebuild the app. PR CI uses disposable debug signing and never receives this key. See [Android signing and upgrades](android-signing.md).

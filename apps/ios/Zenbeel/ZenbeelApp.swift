@@ -24,10 +24,11 @@ import ZenbeelKit
     @Published var address: String
     @Published var share: SharePayload?
     private var client: LibraryClient
-    let uploads = UploadSession(journal: UploadStorage.journal())
+    let uploads = TransferSession(store: UploadStorage.queue())
     @Published private(set) var draft: UploadDraft?
     private var draftClient: LibraryClient?
     var hasUnconfirmedWork: Bool { uploads.hasPending || draft != nil }
+    var canAddUpload: Bool { !busy && draft == nil && uploads.canAdd }
 
     init() {
         let arguments = ProcessInfo.processInfo.arguments
@@ -45,7 +46,7 @@ import ZenbeelKit
             defer { busy = false }
             if retry { await client.activity("upload_recovery_retry") }
             let recovered = await uploads.recover()
-            if let workspace = uploads.state.workspace, let original = try? LibraryClient(address: workspace) {
+            if let workspace = uploads.items.compactMap({ $0.entry.workspace }).first, let original = try? LibraryClient(address: workspace) {
                 address = workspace; client = original
                 UserDefaults.standard.set(workspace, forKey: "workspace")
                 library = nil; folder = nil; search = ""
@@ -61,7 +62,7 @@ import ZenbeelKit
     func navigate(_ section: String) {
         self.section = section; folder = nil; search = ""
         activity(section, screen: true)
-        if section != "settings" { refresh() }
+        if section == "library" || section == "trash" { refresh() }
     }
     func refresh() { perform { _ in } }
     func connect() {
@@ -87,9 +88,10 @@ import ZenbeelKit
     }
     func createFolder(_ name: String) { perform { try await $0.createFolder(name) } }
     @discardableResult func upload(_ name: String, data: Data) -> Bool {
-        guard !busy, !hasUnconfirmedWork else { return false }
+        guard canAddUpload else { return false }
         do {
             let request = try UploadRequest(name: name, bytes: data, folder: folder)
+            if let message = uploads.validation(size: request.size, workspace: client.workspace) { error = message; return false }
             let destination = library?.parent?.name ?? "All files"
             performUpload { await self.uploads.submit(client: $0, request: request, destination: destination) }
             return true
@@ -101,21 +103,27 @@ import ZenbeelKit
         busy = true; error = nil
         Task {
             defer { busy = false }
-            if await operation(api) {
+            if await operation(api), uploads.state.phase == .saved {
                 do { library = try await api.library(folder: folder, search: search, trash: section == "trash") }
                 catch { self.error = "Saved, but the library could not refresh. Use Refresh to update the list." }
             }
         }
     }
     func retryUpload() {
-        if uploads.state.phase == .failed { performUpload { _ in await self.uploads.retry() } }
+        if uploads.state.phase == .failed || uploads.state.phase == .queued { performUpload { _ in await self.uploads.retry() } }
+    }
+    func resumeTransfers() { performUpload { _ in await self.uploads.resume() } }
+    func selectTransfer(_ key: String) {
+        guard !busy else { return }
+        uploads.select(key); activity("transfer_select")
     }
     func discardUpload() {
         let blocked = uploads.state.phase == .blocked
-        if blocked || uploads.state.phase == .failed {
-            perform { api in
-                _ = await self.uploads.discard()
+        if blocked || uploads.state.phase == .failed || uploads.state.phase == .queued {
+            performUpload { api in
+                let removed = await self.uploads.discard()
                 if blocked { await api.activity("upload_discard") }
+                return removed
             }
         }
     }
@@ -131,13 +139,13 @@ import ZenbeelKit
         Task { await api.activity("upload_review", screen: true) }
     }
     func reviewUpload(_ name: String, data: Data) {
-        guard !busy, !hasUnconfirmedWork else { return }
+        guard canAddUpload else { return }
         error = nil
         do { try retainDraft(client: client, name: name, data: data, folder: folder, folders: library?.folders ?? []) }
         catch { self.error = error.localizedDescription }
     }
     func prepareUpload(_ name: String, load: @escaping @MainActor () async throws -> Data) {
-        guard !busy, !hasUnconfirmedWork else { return }
+        guard canAddUpload else { return }
         let api = client, destination = folder, folders = library?.folders ?? []
         busy = true; error = nil
         Task {
@@ -149,11 +157,12 @@ import ZenbeelKit
         }
     }
     func saveUploadReview(name: String, folder: String?) {
-        guard !busy, !uploads.hasPending, let draft, let api = draftClient else { return }
+        guard !busy, let draft, let api = draftClient else { return }
         activity("upload_review_save")
         do {
             let request = try draft.request(name: name, folder: folder)
             let destination = try draft.destination(folder)
+            if let message = uploads.validation(size: request.size, workspace: api.workspace) { error = message; return }
             self.draft = nil; draftClient = nil
             performUpload(client: api) { await self.uploads.submit(client: $0, request: request, destination: destination) }
         } catch { self.error = error.localizedDescription }

@@ -8,6 +8,8 @@ import java.nio.ByteBuffer
 interface UploadCipher {
     fun seal(plaintext: ByteArray): ByteArray
     fun open(ciphertext: ByteArray): ByteArray
+    /** An optional small key-access probe. Without one, metadata is decrypted again. */
+    fun keyAccessCheck(ciphertext: ByteArray): (() -> Unit)? = null
 }
 
 /** Production implementations wrap DEKs with a device Keystore key. */
@@ -19,6 +21,16 @@ interface UploadKeyProtector {
 
 /** A fresh XChaCha20-Poly1305 DEK, wrapped with the device's AES-256-GCM KEK. */
 class EnvelopeUploadCipher(private val protector: UploadKeyProtector) : UploadCipher {
+    override fun keyAccessCheck(ciphertext: ByteArray): () -> Unit {
+        require(ciphertext.size >= HEADER.size + WRAPPED_KEY_SIZE)
+        require(ciphertext.copyOfRange(0, HEADER.size).contentEquals(HEADER))
+        val wrapped = ciphertext.copyOfRange(HEADER.size, HEADER.size + WRAPPED_KEY_SIZE)
+        // Retain only the wrapped DEK, never a plaintext key or file body.
+        return {
+            val key = protector.unwrap(wrapped, KEY_CONTEXT)
+            try { require(key.size == 32) } finally { key.fill(0) }
+        }
+    }
     override fun seal(plaintext: ByteArray): ByteArray {
         require(plaintext.size <= RetainedUpload.MAX_ENCODED_BYTES)
         val key = Random.randBytes(32)

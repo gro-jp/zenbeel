@@ -19,4 +19,16 @@ class NativeDeviceOwnershipTests(unittest.TestCase):
             self.assertEqual(device.available_android_serial('/sdk/adb'), 'emulator-5560')
             command.assert_called_once_with('/sdk/adb', 'devices')
 
+    def test_an_explicit_port_preserves_an_existing_preview(self):
+        with patch.object(device, 'output', return_value='List of devices attached\nemulator-5560\tdevice'):
+            self.assertEqual(device.available_android_serial('/sdk/adb', 5562), 'emulator-5562')
+        with patch.object(device, 'output', return_value='List of devices attached\nemulator-5562\toffline'):
+            with self.assertRaises(SystemExit): device.available_android_serial('/sdk/adb', 5562)
+
+    def test_emulator_ports_must_be_even_and_in_the_supported_range(self):
+        for port in [5553, 5555, 5684, -1]:
+            with self.subTest(port=port), patch.object(device, 'output') as command:
+                with self.assertRaises(SystemExit): device.available_android_serial('/sdk/adb', port)
+                command.assert_not_called()
+
 if __name__ == '__main__': unittest.main()
