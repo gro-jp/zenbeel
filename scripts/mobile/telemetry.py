@@ -63,6 +63,7 @@ required_actions |= {('mobile.action', action) for action in (
     'upload_persisted', 'upload_persist_failed', 'upload_recovered', 'upload_recovery_failed',
     'upload_recovery_retry', 'upload_cleanup',
     'transfer_queued', 'transfer_resume', 'transfer_select',
+    'import_batch', 'import_skip', 'import_cancel', 'import_pause', 'import_continue', 'import_read_failed',
 )}
 required_actions.add(('mobile.screen', 'upload_review'))
 required_actions.add(('mobile.screen', 'transfers'))

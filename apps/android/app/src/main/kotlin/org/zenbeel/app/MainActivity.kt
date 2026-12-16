@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
     var name by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var scanner by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::importFile) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), model::importFiles)
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(model::importFile) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it) scanner = true else model.error = "Camera access is needed to scan a document. You can still import files and photos."
@@ -97,6 +97,13 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.padding(padding).fillMaxSize()) {
                     if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     UploadStatus(upload, model)
+                    model.importReview?.let { batch ->
+                        if (!model.importReviewVisible) Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("${batch.remaining} files still to review", Modifier.weight(1f).testTag("pending_import"))
+                            TextButton(model::continueImport, enabled = !model.busy, modifier = Modifier.testTag("continue_import")) { Text("Continue") }
+                            TextButton(model::cancelUploadReview, enabled = !model.busy, modifier = Modifier.testTag("cancel_import")) { Text("Cancel remaining") }
+                        }
+                    }
                     model.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp).testTag("error_message")) }
                     if (model.section == "settings") {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -119,7 +126,7 @@ class MainActivity : ComponentActivity() {
                             if (model.folder != null) OutlinedButton({ model.folder = null; model.refresh() }, modifier = Modifier.testTag("all_files")) { Text("All files") }
                             Button({ name = ""; note = ""; editor = "note"; model.activity("new_note") }, enabled = model.canAddUpload, modifier = Modifier.testTag("new_note")) { Text("New note") }
                             if (model.folder == null) OutlinedButton({ name = ""; editor = "folder"; model.activity("new_folder") }, enabled = !model.busy, modifier = Modifier.testTag("new_folder")) { Text("Folder") }
-                            OutlinedButton({ model.activity("import_file"); picker.launch(arrayOf("*/*")) }, enabled = model.canAddUpload, modifier = Modifier.testTag("import_file")) { Text("Import file") }
+                            OutlinedButton({ model.activity("import_file"); picker.launch(arrayOf("*/*")) }, enabled = model.canAddUpload, modifier = Modifier.testTag("import_file")) { Text("Import files") }
                             OutlinedButton({ model.activity("import_photo"); photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = model.canAddUpload, modifier = Modifier.testTag("import_photo")) { Text("Photo") }
                             OutlinedButton({ model.activity("scan"); camera.launch(Manifest.permission.CAMERA) }, enabled = model.canAddUpload, modifier = Modifier.testTag("scan_document")) { Text("Scan") }
                         }
@@ -186,4 +193,5 @@ class MainActivity : ComponentActivity() {
         })
     }
     model.draft?.let { UploadReview(it, model) }
+    if (model.importReviewVisible) model.importReview?.let { UploadReview(it.draft, model, it) }
 }

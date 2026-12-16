@@ -100,6 +100,36 @@ def maestro_retry(platform, device, queued=False):
         finally:
             if adb: subprocess.run([adb, '-s', device, 'reverse', '--remove', f'tcp:{proxy.port}'], check=True, capture_output=True)
 
+def maestro_import(platform, device):
+    from import_fixture import DocumentFixtures
+    marker = uuid.uuid4().hex[:10]
+    base = os.environ['ZENBEEL_MOBILE_URL']
+    address = base if platform == 'ios' else 'http://127.0.0.1:7140'
+    log = ROOT / 'artifacts/mobile' / ('maestro-import-' + platform + '.log')
+    env = dict(os.environ, MAESTRO_CLI_NO_ANALYTICS='1', MAESTRO_DRIVER_STARTUP_TIMEOUT='180000')
+    with DocumentFixtures(platform, device, marker) as fixture:
+        if platform == 'android':
+            # DocumentsUI runs in another process and can survive a failed
+            # picker flow. Start a fresh app task, as the Appium harness does.
+            subprocess.run([*fixture.adb, 'shell', 'am', 'force-stop', 'org.zenbeel.app'], check=True, capture_output=True, timeout=30)
+            subprocess.run([*fixture.adb, 'shell', 'am', 'start', '-W', '-f', '0x10008000', '-n', 'org.zenbeel.app/.MainActivity'], check=True, capture_output=True, timeout=60)
+        names = list(fixture.files)
+        values = {'WORKSPACE_URL': address, 'FIXTURE_FOLDER': fixture.folder_name}
+        for index, prefix in enumerate(['FIRST', 'SECOND', 'THIRD']):
+            values[prefix + '_NAME'] = names[index]
+            values[prefix + '_STEM'] = names[index].removesuffix('.txt')
+        args = [os.environ['ZENBEEL_MAESTRO'], '--device', device, 'test', '--debug-output', str(log.parent / ('maestro-import-' + platform + '-debug')),
+                '--format', 'junit', '--output', str(log.with_suffix('.xml'))]
+        for key, value in values.items(): args.extend(['-e', key + '=' + value])
+        command([*args, 'tests/e2e/maestro/import-batch.yaml'], log, env=env)
+        validate_maestro_report(log)
+        with urllib.request.urlopen(base + '/api/v1/items?q=' + urllib.parse.quote(marker), timeout=5) as response:
+            items = json.load(response)['items']
+        assert len(items) == 1 and items[0]['name'] in fixture.files, 'Exactly one selected document must be saved'
+        with urllib.request.urlopen(base + '/files/' + items[0]['id'] + '/download', timeout=5) as response:
+            assert response.read() == fixture.files[items[0]['name']], 'The saved document must preserve its original bytes'
+        print(f'{platform}: real multi-file picker, Skip, Save and Cancel remaining preserved exactly one original.')
+
 def suite(name):
     log = ROOT / 'artifacts/mobile' / (name + '.log')
     device = os.environ.get('ZENBEEL_DEVICE')
@@ -125,6 +155,9 @@ def suite(name):
         validate_native_output('android', text)
     elif name.startswith('maestro-'):
         platform = name.split('-')[-1]
+        if name.startswith('maestro-import-'):
+            maestro_import(platform, device)
+            return
         if name.startswith('maestro-retry-'):
             maestro_retry(platform, device)
             return
@@ -137,6 +170,7 @@ def suite(name):
         validate_maestro_report(log)
         maestro_retry(platform, device)
         maestro_retry(platform, device, queued=True)
+        maestro_import(platform, device)
     elif name.startswith('appium-'):
         subprocess.run([sys.executable, str(ROOT / 'scripts/mobile/appium.py')], check=True)
     else: raise SystemExit('Unknown native suite: ' + name)

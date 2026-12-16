@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
 # Native transfer queue
 
-The v0.0.8 native apps provide a bounded queue in both native previews: at most five
+The native apps provide a bounded queue in both native previews: at most five
 pending files, 50 MiB of original bytes in total, and the existing 25 MiB per-file
 limit. Each reviewed file requires an explicit Save. If the queue is empty, Save
 attempts that file immediately. If another file needs confirmation, Save adds a

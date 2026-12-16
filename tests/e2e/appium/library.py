@@ -27,6 +27,7 @@ from upload_faults import UploadFaultServer
 from native_results import require_passing_unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'scripts/mobile'))
 from upgrade import prepare as prepare_upgrade, CURRENT as CURRENT_PREVIEW, ios_install_in_progress
+from import_fixture import DocumentFixtures
 
 PLATFORM = os.environ['ZENBEEL_MOBILE_PLATFORM']
 
@@ -525,6 +526,89 @@ class NativeLibraryTests(unittest.TestCase):
         self.assertEqual(downloaded, original)
         self.search(item['name'])
         self.assertTrue(self.element('item_' + item['name']).is_displayed())
+
+    def select_documents(self, fixture):
+        self.tap('import_file')
+        names = list(fixture.files)
+        if PLATFORM == 'android':
+            self.tap_locator(AppiumBy.ACCESSIBILITY_ID, 'Show roots')
+            self.tap_locator(AppiumBy.ANDROID_PREDICATE, 'resourceId == "android:id/title" AND text == "Downloads"')
+            first = self.wait.until(lambda driver: driver.find_element(AppiumBy.ANDROID_PREDICATE, 'text == "' + names[0] + '"'))
+            self.driver.execute_script('mobile: longClickGesture', {'elementId': first.id})
+            for name in names[1:]:
+                self.tap_locator(AppiumBy.ANDROID_PREDICATE, 'text == "' + name + '"')
+            self.tap_locator(AppiumBy.ID, 'com.android.documentsui:id/action_menu_select')
+        else:
+            # The picker can reopen at Recents, Browse, or the last folder.
+            # Navigate only through visible system controls to local storage.
+            self.wait.until(lambda driver: driver.find_elements(AppiumBy.IOS_PREDICATE, 'label == "Browse" OR label BEGINSWITH "On My iPhone"'))
+            for _ in range(3):
+                local = self.driver.find_elements(AppiumBy.IOS_PREDICATE, 'label BEGINSWITH "On My iPhone"')
+                if any(item.is_displayed() for item in local): break
+                self.tap_locator(AppiumBy.IOS_PREDICATE, 'type == "XCUIElementTypeButton" AND label == "Browse"')
+            self.tap_locator(AppiumBy.IOS_PREDICATE, 'label BEGINSWITH "On My iPhone"')
+            self.tap_locator(AppiumBy.IOS_PREDICATE, 'label BEGINSWITH "' + fixture.folder_name + '"')
+            for name in names:
+                self.tap_locator(AppiumBy.IOS_PREDICATE, 'label BEGINSWITH "' + name.removesuffix('.txt') + '"')
+            self.tap_locator(AppiumBy.IOS_PREDICATE, 'type == "XCUIElementTypeButton" AND label BEGINSWITH "Open"')
+
+    def test_batch_import_reviews_saved_skipped_and_cancelled_files_individually(self):
+        marker = uuid.uuid4().hex[:10]
+        folder_name = 'BatchFolder-' + marker
+        self.tap('new_folder'); self.fill('name_input', folder_name); self.tap('save_name')
+        folder = self.wait.until(lambda _: next((item for item in self.items(folder_name) if item['kind'] == 'folder'), False))
+        with DocumentFixtures(PLATFORM, os.environ['ZENBEEL_DEVICE'], marker) as fixture:
+            names = list(fixture.files)
+            self.driver.activate_app('org.zenbeel.app')
+            self.select_documents(fixture)
+            self.assertIn('1 of 3', self.element('import_progress').text)
+            original_name = self.element('review_name').get_attribute('value') if PLATFORM == 'ios' else self.element('review_name').text
+            self.assertIn(original_name, fixture.files)
+            self.assertFalse(self.items(marker + '-1'))
+            renamed = 'ReviewedBatch-' + marker + '.txt'
+            self.fill('review_name', renamed)
+            if PLATFORM == 'android': self.driver.hide_keyboard()
+            self.tap('review_destination'); self.tap('review_folder_' + folder['id'])
+            self.tap('pause_import')
+            self.element('pending_import')
+            self.tap('settings_tab')
+            self.assertFalse(self.element('connect_workspace').is_enabled(), 'Unreviewed selections must bind the workspace')
+            self.tap('continue_import')
+            self.assertIn('1 of 3', self.element('import_progress').text)
+            self.assertEqual(self.element('review_name').get_attribute('value') if PLATFORM == 'ios' else self.element('review_name').text, renamed)
+            self.assertEqual(self.element('review_destination_name').text, folder_name)
+            self.tap('save_upload_review')
+            self.wait.until(lambda _: '2 of 3' in self.element('import_progress').text)
+            self.tap('skip_import')
+            self.wait.until(lambda _: '3 of 3' in self.element('import_progress').text)
+            self.tap('cancel_upload_review')
+            self.wait.until(lambda _: not self.has_element('import_progress'))
+            saved = self.wait.until(lambda _: next(iter(self.items(renamed)), False))
+            self.assertEqual(saved['parent_id'], folder['id'])
+            self.assertEqual(len(self.items(renamed)), 1)
+            with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/files/' + saved['id'] + '/download', timeout=5) as response:
+                self.assertEqual(response.read(), fixture.files[original_name])
+            for name in names:
+                self.assertFalse(self.items(name), 'Only the explicitly saved, renamed document may exist')
+            self.tap('settings_tab')
+            self.assertTrue(self.element('connect_workspace').is_enabled())
+            self.driver.terminate_app('org.zenbeel.app'); self.driver.activate_app('org.zenbeel.app')
+            self.assertFalse(self.has_element('pending_import'))
+            self.assertEqual(len(self.items(renamed)), 1)
+
+    def test_import_retries_unreadable_source_without_uploading(self):
+        marker = uuid.uuid4().hex[:10]
+        with DocumentFixtures(PLATFORM, os.environ['ZENBEEL_DEVICE'], marker, count=1) as fixture:
+            name = next(iter(fixture.files))
+            fixture.replace(name, b'x' * (25 * 1024 * 1024 + 1))
+            self.driver.activate_app('org.zenbeel.app')
+            self.select_documents(fixture)
+            self.assertIn('1 of 1', self.element('import_progress').text)
+            self.assertIn('25', self.element('review_error').text)
+            self.tap('retry_import_read')
+            self.assertIn('25', self.element('review_error').text)
+            self.tap('cancel_upload_review')
+            self.assertFalse(self.items(name))
 
     def test_scanner_capability(self):
         self.tap('library_tab')

@@ -27,8 +27,10 @@ import ZenbeelKit
     let uploads = TransferSession(store: UploadStorage.queue())
     @Published private(set) var draft: UploadDraft?
     private var draftClient: LibraryClient?
-    var hasUnconfirmedWork: Bool { uploads.hasPending || draft != nil }
-    var canAddUpload: Bool { !busy && draft == nil && uploads.canAdd }
+    @Published private(set) var importBatch: ImportBatch<URL>?
+    @Published private(set) var importReviewVisible = false
+    var hasUnconfirmedWork: Bool { uploads.hasPending || draft != nil || importBatch?.hasRemaining == true }
+    var canAddUpload: Bool { !busy && draft == nil && importBatch == nil && uploads.canAdd }
 
     init() {
         let arguments = ProcessInfo.processInfo.arguments
@@ -157,6 +159,7 @@ import ZenbeelKit
         }
     }
     func saveUploadReview(name: String, folder: String?) {
+        if importBatch != nil { performImport(refresh: true) { await $0.save(name: name, folder: folder) }; return }
         guard !busy, let draft, let api = draftClient else { return }
         activity("upload_review_save")
         do {
@@ -168,6 +171,15 @@ import ZenbeelKit
         } catch { self.error = error.localizedDescription }
     }
     func cancelUploadReview() {
+        if let batch = importBatch {
+            let hadReview = batch.draft != nil
+            if !busy, batch.cancel() {
+                importBatch = nil; importReviewVisible = false; error = nil
+                if hadReview { activity("upload_review_cancel") }
+                activity("import_cancel"); activity(section, screen: true)
+            }
+            return
+        }
         guard !busy, draft != nil else { return }
         draft = nil; draftClient = nil; error = nil
         activity("upload_review_cancel"); activity(section, screen: true)
@@ -180,16 +192,46 @@ import ZenbeelKit
         activity("open_item")
         if item.isFolder && section != "trash" { folder = item.id; search = ""; refresh() }
     }
-    func importFile(_ url: URL) {
-        prepareUpload(url.lastPathComponent) {
-            try await Task.detached(priority: .userInitiated) {
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                try InputRules.size(size)
-                return try Data(contentsOf: url)
-            }.value
+    func importFile(_ url: URL) { importFiles([url]) }
+    func importFiles(_ urls: [URL]) {
+        guard !urls.isEmpty, canAddUpload else { return }
+        do {
+            importBatch = try ImportBatch(sources: urls, client: client, transfers: uploads, folder: folder, folders: library?.folders ?? []) { url in
+                try await Task.detached(priority: .userInitiated) {
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    return try ImportFile.read(url)
+                }.value
+            }
+            importReviewVisible = true; activity("import_batch")
+            performImport { await $0.review() }
+        } catch { self.error = error.localizedDescription }
+    }
+    private func performImport(refresh: Bool = false, _ action: @escaping @MainActor (ImportBatch<URL>) async -> Bool) {
+        guard !busy, let batch = importBatch else { return }
+        busy = true; error = nil
+        Task {
+            defer { busy = false }
+            _ = await action(batch)
+            if !batch.hasRemaining { importBatch = nil; importReviewVisible = false }
+            if refresh, uploads.state.phase == .saved {
+                do { library = try await client.library(folder: folder, search: search, trash: section == "trash") }
+                catch { self.error = "Saved, but the library could not refresh. Use Refresh to update the list." }
+            }
         }
+    }
+    func skipImport() { performImport { await $0.skip() } }
+    func continueImport() {
+        guard !busy, importBatch != nil else { return }
+        importReviewVisible = true; activity("import_continue"); performImport { await $0.review() }
+    }
+    func pauseImport() {
+        if !busy, importBatch != nil { importReviewVisible = false; activity("import_pause") }
+    }
+    func clearReviewError() { error = nil; importBatch?.clearError() }
+    func rememberImportReview(_ reviewed: UploadDraft, name: String, folder: String?) {
+        do { _ = try importBatch?.edit(reviewed, name: name, folder: folder); error = nil }
+        catch { self.error = error.localizedDescription }
     }
     func download(_ item: ZenbeelKit.LibraryItem) {
         guard !busy else { return }

@@ -86,6 +86,11 @@ a confirmed save, discard without server deletion, workspace locking and failed
 refreshes. Persistence, recovery and cleanup actions must reach the recording OTLP
 receiver. Native key-store tests verify that recovery never replaces a missing key.
 Queue acceptance also exercises capacity, individual discard, ordered Resume and an in-place upgrade from pinned v0.0.7 binaries. Android upgrade tests re-sign the old payload with the disposable CI debug key; PR jobs never receive the release signer. Queue actions must reach OTLP.
+Both Maestro and Appium select several documents through each platform's real
+system picker, then Save, Skip and Cancel remaining and verify the exact saved
+bytes. Appium additionally verifies paused edits, workspace locking and oversized
+source retry. Fixture files live only in the selected disposable device's local
+provider. All import actions must reach OTLP; missing events fail the native lane.
 The Swift license gate checks pinned source, crypto binary hashes and notices in
 the built app; packaging checks dependency notices in both native artifacts.
 Native tests verify image privacy and generated scan PDFs. Physical iOS

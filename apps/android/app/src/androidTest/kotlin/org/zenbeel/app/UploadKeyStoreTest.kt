@@ -2,6 +2,7 @@
 package org.zenbeel.app
 
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.IOException
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.util.UUID
@@ -12,10 +13,59 @@ import org.zenbeel.core.EnvelopeUploadCipher
 import org.zenbeel.core.FileUploadJournal
 import org.zenbeel.core.FileUploadQueue
 import org.zenbeel.core.InputRules
+import org.zenbeel.core.ImportBatch
+import org.zenbeel.core.ImportFile
+import org.zenbeel.core.HttpResult
+import org.zenbeel.core.HttpTransport
+import org.zenbeel.core.LibraryClient
 import org.zenbeel.core.RetainedUpload
+import org.zenbeel.core.TransferSession
 import org.zenbeel.core.UploadRequest
 
 class UploadKeyStoreTest {
+    @Test fun batchReviewAndSaveOfTwoMaximumFilesFitsTheDeviceHeap() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val alias = "org.zenbeel.test.upload.${UUID.randomUUID()}"
+        val directory = context.noBackupFilesDir.resolve("batch-test-${UUID.randomUUID()}")
+        val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        var attempts = 0
+        val client = LibraryClient("http://127.0.0.1:7140", HttpTransport { request ->
+            when (request.url.path) {
+                "/api/v1/session" -> HttpResult(200, """{"csrf":"fixture","mode":"local","capabilities":["upload-idempotency-v1"]}""".toByteArray())
+                "/api/v1/rum" -> HttpResult(202, byteArrayOf())
+                else -> {
+                    attempts++
+                    assertEquals(InputRules.MAX_BYTES, request.body.count { it == 42.toByte() })
+                    throw IOException("Fixture withheld the upload response")
+                }
+            }
+        })
+        try {
+            val queue = FileUploadQueue(directory.toPath(), EnvelopeUploadCipher(AndroidUploadKeyProtector(alias)))
+            val transfers = TransferSession(queue); assertTrue(transfers.recover())
+            val batch = ImportBatch(listOf(1, 2), client, transfers) {
+                ImportFile("limit-$it.bin", ByteArray(InputRules.MAX_BYTES) { 42 })
+            }
+            assertTrue(batch.review())
+            saveDisplayedMaximum(batch, "limit-1.bin")
+            assertEquals(2, batch.position)
+            saveDisplayedMaximum(batch, "limit-2.bin")
+            assertFalse(batch.hasRemaining)
+            assertEquals("The second accepted file must wait for explicit Resume", 1, attempts)
+            assertEquals(50L * 1024 * 1024, queue.list().sumOf { it.size.toLong() })
+            val recovered = TransferSession(queue); assertTrue(recovered.recover())
+            assertEquals(2, recovered.pendingCount)
+        } finally { keys.deleteEntry(alias); directory.deleteRecursively() }
+    }
+
+    private suspend fun saveDisplayedMaximum(batch: ImportBatch<Int>, name: String) {
+        // A rendered review still references its draft while Save reads the next
+        // source. Keep that reference alive to exercise the actual overlap.
+        val displayed = batch.draft!!
+        assertTrue(batch.save(name, null))
+        assertEquals(InputRules.MAX_BYTES, displayed.size)
+    }
+
     @Test fun twoMaximumUploadsCanBeQueuedAndRecoveredWithinTheDeviceHeap() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val alias = "org.zenbeel.test.upload.${UUID.randomUUID()}"
