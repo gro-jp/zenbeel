@@ -12,6 +12,28 @@ lane is allowed only while its application does not exist. Checks have read-only
 repository permissions, use a pinned checkout action, and run on hosted runners.
 PR workflows do not receive deployment credentials or publish artifacts/releases.
 
+The complete iOS lane runs on `macos-15-intel` with pinned Xcode 26.1, supported by
+the [hosted image](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-Readme.md).
+It builds the simulator bundle for both `arm64` and `x86_64` and runs every native,
+Maestro and Appium check. The Apple Silicon server package still builds and tests
+on an ARM macOS runner. This keeps all platforms mandatory while reducing demand
+on the capacity-constrained hosted ARM pool.
+
+Before boot, CI explicitly prepares the selected iOS 18.5 runtime's dyld cache.
+It then requires complete simulator boot readiness before any native suite starts.
+This separates first-use runtime preparation from the device boot deadline; see
+[Apple's simulator cache guidance](https://developer.apple.com/documentation/xcode-release-notes/xcode-26_4-release-notes).
+
+The iOS database fixture uses a checksum-pinned PostgreSQL 17.12 source build,
+cached by runner architecture and provisioning script. It preserves the upstream
+license and installs into the runner's temporary directory. The loopback-only
+fixture uses libc locales and trust authentication, with optional ICU, Readline,
+SSL and compression dependencies disabled. This avoids Homebrew's dependency
+source builds on Intel runners. Linux deployment gates continue to exercise the
+shipped database/container configuration.
+The tool cache is saved after real API integration passes, so a later device
+failure does not require rebuilding the validated database tools.
+
 `main` requires a PR, the successful Merge gate, and an up-to-date branch. The rule
 applies to administrators too. Force pushes and branch deletion are disabled.
 Squash merges produce linear history. Source branches in this repository are
@@ -86,6 +108,11 @@ a confirmed save, discard without server deletion, workspace locking and failed
 refreshes. Persistence, recovery and cleanup actions must reach the recording OTLP
 receiver. Native key-store tests verify that recovery never replaces a missing key.
 Queue acceptance also exercises capacity, individual discard, ordered Resume and an in-place upgrade from pinned v0.0.7 binaries. Android upgrade tests re-sign the old payload with the disposable CI debug key; PR jobs never receive the release signer. Queue actions must reach OTLP.
+Both Maestro and Appium select several documents through each platform's real
+system picker, then Save, Skip and Cancel remaining and verify the exact saved
+bytes. Appium additionally verifies paused edits, workspace locking and oversized
+source retry. Fixture files live only in the selected disposable device's local
+provider. All import actions must reach OTLP; missing events fail the native lane.
 The Swift license gate checks pinned source, crypto binary hashes and notices in
 the built app; packaging checks dependency notices in both native artifacts.
 Native tests verify image privacy and generated scan PDFs. Physical iOS

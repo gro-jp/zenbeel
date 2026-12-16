@@ -6,6 +6,23 @@ version compatibility.
 
 ## Unreleased
 
+## v0.0.9 — 2026-12-16
+
+### Added
+
+- Native multi-file document selection with sequential review, editable names and folders, explicit Save, Skip and Cancel remaining.
+- Review later and Continue preserve current edits and the remaining selection while the app stays open, with workspace binding and existing queue limits.
+- One-at-a-time bounded reads, explicit read-error retry, capacity handling and preservation of accepted encrypted copies.
+- Test-first native batch coverage, real system document-picker flows in Maestro and Appium on both platforms, exact-byte verification and required import telemetry.
+
+### Fixed
+
+- iPhone upload review offers a Done keyboard action and dismisses the keyboard when choosing a folder, keeping review controls accessible.
+
+### Scope
+
+- Select one to five documents; unreviewed selections are temporary and do not survive app closure. Accepted copies retain the existing encrypted recovery and explicit Resume behavior.
+
 ## v0.0.8 — 2026-12-15
 
 ### Added

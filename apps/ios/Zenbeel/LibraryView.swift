@@ -41,6 +41,14 @@ struct LibraryView: View {
             VStack(spacing: 0) {
                 if horizontalSize == .compact { HStack { navigation }.padding(.horizontal).padding(.top, 8) }
                 UploadStatusView(state: uploads.state, model: model)
+                if let batch = model.importBatch, !model.importReviewVisible {
+                    HStack {
+                        Text("\(batch.remaining) files still to review").accessibilityIdentifier("pending_import")
+                        Spacer()
+                        Button("Continue", action: model.continueImport).accessibilityIdentifier("continue_import").disabled(model.busy)
+                        Button("Cancel remaining", action: model.cancelUploadReview).accessibilityIdentifier("cancel_import").disabled(model.busy)
+                    }.font(.callout).padding()
+                }
                 if let error = model.error {
                     Text(error).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
                         .padding().background(.red.opacity(0.06)).accessibilityIdentifier("error_message")
@@ -73,9 +81,12 @@ struct LibraryView: View {
         .sheet(item: Binding(get: { model.draft }, set: { value in
             if case nil = value { model.cancelUploadReview() }
         })) { draft in UploadReviewView(draft: draft, model: model) }
-        .fileImporter(isPresented: $fileImporter, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
+        .sheet(isPresented: Binding(get: { model.importReviewVisible }, set: { if !$0 { model.pauseImport() } })) {
+            ImportBatchReviewView(model: model)
+        }
+        .fileImporter(isPresented: $fileImporter, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
             switch result {
-            case .success(let urls): if let url = urls.first { model.importFile(url) }
+            case .success(let urls): model.importFiles(urls)
             case .failure(let error): model.error = error.localizedDescription
             }
         }
@@ -176,7 +187,7 @@ struct LibraryView: View {
                         if model.folder != nil { Button("All files") { model.folder = nil; model.refresh() }.accessibilityIdentifier("all_files") }
                         Button { name = ""; note = ""; editor = .note; model.activity("new_note") } label: { Label("New note", systemImage: "square.and.pencil") }.accessibilityIdentifier("new_note").disabled(!model.canAddUpload)
                         if model.folder == nil { Button { name = ""; editor = .folder; model.activity("new_folder") } label: { Label("Folder", systemImage: "folder.badge.plus") }.accessibilityIdentifier("new_folder") }
-                        Button { fileImporter = true; model.activity("import_file") } label: { Label("Import file", systemImage: "square.and.arrow.up") }.accessibilityIdentifier("import_file").disabled(!model.canAddUpload)
+                        Button { fileImporter = true; model.activity("import_file") } label: { Label("Import files", systemImage: "square.and.arrow.up") }.accessibilityIdentifier("import_file").disabled(!model.canAddUpload)
                         PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo") }.accessibilityIdentifier("import_photo").disabled(!model.canAddUpload)
                         if VNDocumentCameraViewController.isSupported { Button { scanner = true; model.activity("scan") } label: { Label("Scan", systemImage: "doc.viewfinder") }.accessibilityIdentifier("scan_document").disabled(!model.canAddUpload) }
                     }.buttonStyle(.bordered).padding(.horizontal)

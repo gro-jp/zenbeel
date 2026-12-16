@@ -1,13 +1,15 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
 # Native mobile preview
 
-Zenbeel includes Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. The v0.0.8 previews add a bounded [transfer queue](upload-queue.md) and encrypted recovery, alongside upload review, Android scan editing and explicit Retry using the [server upload contract](upload-retries.md). Both apps talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
+Zenbeel includes Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. The v0.0.9 previews add [multi-file imports](batch-import.md) with sequential review, backed by the bounded [transfer queue](upload-queue.md) and encrypted recovery, alongside upload review, Android scan editing and explicit Retry using the [server upload contract](upload-retries.md). Both apps talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
 
 ## Available operations
 
-Browse and search filenames, create a single-level folder or text note, import a file or photo, rename, move, download/share a copy, move to Trash, and restore. Files are limited to 25 MiB. iOS uses the system document/photo pickers, VisionKit document scanning and the system share sheet. Android uses the system document/photo pickers, CameraX capture of up to five pages into one PDF, and the Android share chooser. Image copies shared outside the app are re-encoded without EXIF/GPS metadata; original files remain encrypted on the server.
+Browse and search filenames, create a single-level folder or text note, import one to five documents or a photo, rename, move, download/share a copy, move to Trash, and restore. Files are limited to 25 MiB. iOS uses the system document/photo pickers, VisionKit document scanning and the system share sheet. Android uses the system document/photo pickers, CameraX capture of up to five pages into one PDF, and the Android share chooser. Image copies shared outside the app are re-encoded without EXIF/GPS metadata; original files remain encrypted on the server.
 
 Imports, photos and completed scans open **Review upload** before sending any file bytes. Edit the filename and choose **All files** or an existing folder, then choose **Save**. Invalid names leave the source available for correction. **Cancel** discards the local draft without uploading it. The draft and its destination choices belong to the workspace where the source was selected; changing workspaces stays disabled while reviewing.
+
+**Import files** selects one to five documents for individual review. **Skip** leaves the current document out; **Cancel remaining** drops the unfinished selection without removing accepted transfers. **Review later** retains the current name, folder and remaining selection while the app stays open; the banner’s **Continue** returns to the same review. Read and capacity errors keep the selection available for an explicit decision. Unreviewed selections do not survive app closure. See the [import guide](batch-import.md).
 
 After **Save**, each request is encrypted and durably stored before sending file bytes. The queue holds up to five pending files and 50 MiB total, with a 25 MiB limit per file. Save attempts a file immediately when the queue is empty; otherwise it adds a **Queued** file without retrying earlier requests. Notes can be queued offline. Imports still require review and explicit Save. Browsing the server requires a connection.
 
@@ -23,10 +25,10 @@ Android scans stay in memory. Tap a thumbnail to review it, rotate it clockwise 
 
 ## Run Android
 
-Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.8-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
+Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.9-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
 
 ```sh
-adb install -r zenbeel-v0.0.8-android-debug.apk
+adb install -r zenbeel-v0.0.9-android-debug.apk
 adb reverse tcp:7140 tcp:7140
 adb shell am start -n org.zenbeel.app/.MainActivity
 ```
@@ -37,10 +39,10 @@ The v0.0.7 and earlier APKs used disposable CI keys. Android may reject their fi
 
 ## Run iOS
 
-The release contains `zenbeel-v0.0.8-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
+The release contains `zenbeel-v0.0.9-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
 
 ```sh
-xcrun simctl install booted zenbeel-v0.0.8-ios-simulator/Zenbeel.app
+xcrun simctl install booted zenbeel-v0.0.9-ios-simulator/Zenbeel.app
 xcrun simctl launch booted org.zenbeel.app --workspace http://127.0.0.1:7140
 ```
 
@@ -80,7 +82,7 @@ Every PR runs native unit tests, real-server integration tests, XCTest/Compose i
 
 The native clients propagate `traceparent` and `rum.sessionId`. The acceptance gate requires linked native/request spans, screen/action spans, logs and metrics in actual server OTLP exports, including Transfers navigation, queueing, selection, Resume, persistence, recovery, recovery failure, recovery retry, cleanup, upload review, destination selection, cancellation, start, failure, retry, save, discard and dismiss, plus Android scan rotation and reordering. Filenames, note contents, request IDs and document bytes are excluded from telemetry attributes.
 
-Appium exercises the real Android document picker and iOS Photos picker, proving Cancel and invalid metadata send no file, then checking the chosen filename, folder and exact downloaded bytes. Android Maestro and Appium exercise scanner editing and final confirmation. Native PDF tests render the actual output and check pixel colors, page order and rotations. VisionKit's physical camera is outside simulator coverage.
+Maestro and Appium exercise multi-file selection through the real Android and iOS document pickers, checking Save, Skip, Cancel remaining and exact downloaded originals. Appium also checks paused edits, workspace locking and oversized-source retry. Existing Appium coverage exercises the single-file Android picker and iOS Photos picker, proving Cancel and invalid metadata send no file, then checking the chosen filename, folder and exact downloaded bytes. Android Maestro and Appium exercise scanner editing and final confirmation. Native PDF tests render the actual output and check pixel colors, page order and rotations. VisionKit's physical camera is outside simulator coverage.
 
 Both Maestro and Appium exercise a test-only HTTP proxy that allows the real server to save an upload, then withholds its successful response. Both harnesses terminate and reopen the app before Retry. Acceptance verifies an explicit Retry sends the identical request ID and multipart bytes, returns the same receipt and leaves exactly one downloadable file. Appium also checks corrupted-record recovery, unwritable storage before transmission, cleanup failure after a confirmed save, workspace locking, discard without server deletion, and a failed library refresh after success. Both harnesses also verify ordered multi-file Resume after restart. Appium fills the queue, checks capacity, cancels and confirms individual discard, stops Resume on a lost response, and upgrades pinned v0.0.7 binaries in place with a pending encrypted request. No fault-injection endpoint is included in the application.
 

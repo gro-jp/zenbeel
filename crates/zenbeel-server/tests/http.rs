@@ -451,6 +451,12 @@ async fn web_and_api_cover_real_local_file_operations_and_security() {
         "transfer_queued",
         "transfer_resume",
         "transfer_select",
+        "import_batch",
+        "import_skip",
+        "import_cancel",
+        "import_pause",
+        "import_continue",
+        "import_read_failed",
     ] {
         event["action"] = serde_json::json!(action);
         assert_eq!(

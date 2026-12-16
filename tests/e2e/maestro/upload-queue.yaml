@@ -2,6 +2,12 @@
 appId: org.zenbeel.app
 ---
 - launchApp
+- extendedWaitUntil:
+    visible:
+      id: settings_tab
+      enabled: true
+    timeout: 30000
+- waitForAnimationToEnd
 - tapOn:
     id: settings_tab
     enabled: true

@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+appId: org.zenbeel.app
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # The fixture wrapper has already started and awaited a fresh app task.
+      - launchApp:
+          stopApp: false
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp
+- tapOn:
+    id: settings_tab
+    enabled: true
+- tapOn:
+    id: workspace_url
+    point: "90%,50%"
+- eraseText
+- inputText: ${WORKSPACE_URL}
+- assertVisible:
+    id: workspace_url
+    text: ${WORKSPACE_URL}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- tapOn:
+    id: connect_workspace
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: connect_workspace
+      enabled: true
+    timeout: 30000
+- tapOn:
+    id: library_tab
+    enabled: true
+- tapOn:
+    id: import_file
+    enabled: true
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: Show roots
+      - tapOn:
+          id: android:id/title
+          text: '^Downloads$'
+      - longPressOn: ${FIRST_NAME}
+      - tapOn: ${SECOND_NAME}
+      - tapOn: ${THIRD_NAME}
+      - tapOn:
+          id: com.android.documentsui:id/action_menu_select
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: '^Browse$'
+          timeout: 30000
+      # The sheet changes its tab coordinates while it is being presented.
+      - waitForAnimationToEnd
+      # The picker can restore local storage directly after an earlier import.
+      - runFlow:
+          when:
+            notVisible: '${FIXTURE_FOLDER}.*'
+          commands:
+            - tapOn: '^Browse$'
+            - waitForAnimationToEnd
+      - runFlow:
+          when:
+            notVisible: '${FIXTURE_FOLDER}.*'
+          commands:
+            - tapOn: 'On My iPhone.*'
+            - waitForAnimationToEnd
+      - tapOn: '${FIXTURE_FOLDER}.*'
+      - tapOn: '${FIRST_STEM}.*'
+      - tapOn: '${SECOND_STEM}.*'
+      - tapOn: '${THIRD_STEM}.*'
+      - tapOn: '^Open.*'
+- extendedWaitUntil:
+    visible:
+      id: import_progress
+      text: File 1 of 3
+    timeout: 30000
+- tapOn:
+    id: skip_import
+    enabled: true
+- assertVisible:
+    id: import_progress
+    text: File 2 of 3
+- copyTextFrom:
+    id: review_name
+- evalScript: ${output.savedOriginal = maestro.copiedText}
+- tapOn:
+    id: save_upload_review
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: import_progress
+      text: File 3 of 3
+    timeout: 30000
+- tapOn:
+    id: cancel_upload_review
+    enabled: true
+- assertNotVisible:
+    id: import_progress
+- tapOn:
+    id: library_tab
+    enabled: true
+- tapOn:
+    id: search_input
+- inputText: ${output.savedOriginal}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- tapOn:
+    id: search_button
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: item_${output.savedOriginal}
+    timeout: 30000
+- takeScreenshot: artifacts/mobile/maestro-import-batch

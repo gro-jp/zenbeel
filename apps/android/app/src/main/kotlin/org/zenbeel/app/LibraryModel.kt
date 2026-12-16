@@ -14,6 +14,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.zenbeel.core.ImportBatch
+import org.zenbeel.core.ImportFile
 import org.zenbeel.core.InputRules
 import org.zenbeel.core.Library
 import org.zenbeel.core.LibraryClient
@@ -23,6 +25,8 @@ import org.zenbeel.core.UploadRequest
 import org.zenbeel.core.TransferSession
 import org.zenbeel.core.UploadDraft
 
+data class ImportReviewState(val draft: UploadDraft?, val position: Int, val total: Int, val remaining: Int, val error: String?)
+
 class LibraryModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("workspace", 0)
     var address by mutableStateOf(preferences.getString("url", "http://127.0.0.1:7140")!!)
@@ -31,8 +35,14 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
     var draft by mutableStateOf<UploadDraft?>(null)
         private set
     private var draftClient: LibraryClient? = null
-    val hasUnconfirmedWork get() = uploads.hasPending || draft != null
-    val canAddUpload get() = !busy && draft == null && uploads.canAdd
+    var importBatch by mutableStateOf<ImportBatch<Uri>?>(null)
+        private set
+    var importReview by mutableStateOf<ImportReviewState?>(null)
+        private set
+    var importReviewVisible by mutableStateOf(false)
+        private set
+    val hasUnconfirmedWork get() = uploads.hasPending || draft != null || importBatch?.hasRemaining == true
+    val canAddUpload get() = !busy && draft == null && importBatch == null && uploads.canAdd
     var library by mutableStateOf<Library?>(null)
     var error by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
@@ -145,6 +155,7 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
         catch (failure: Exception) { error = failure.message }
     }
     fun saveUploadReview(name: String, destination: String?) {
+        if (importBatch != null) { performImport(refresh = true) { it.save(name, destination) }; return }
         if (busy) return
         val reviewed = draft ?: return
         val api = draftClient ?: return
@@ -158,6 +169,15 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
         } catch (failure: Exception) { error = failure.message }
     }
     fun cancelUploadReview() {
+        importBatch?.let { batch ->
+            val hadReview = batch.draft != null
+            if (!busy && batch.cancel()) {
+                importBatch = null; importReview = null; importReviewVisible = false; error = null
+                if (hadReview) activity("upload_review_cancel")
+                activity("import_cancel"); activity(section, screen = true)
+            }
+            return
+        }
         if (busy || draft == null) return
         draft = null; draftClient = null; error = null
         activity("upload_review_cancel"); activity(section, screen = true)
@@ -167,42 +187,73 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
     fun trash(item: LibraryItem) = perform { it.trash(item.id) }
     fun restore(item: LibraryItem) = perform { it.restore(item.id) }
     fun open(item: LibraryItem) { activity("open_item"); folder = item.id; search = ""; refresh() }
-    fun importFile(uri: Uri) {
-        if (!canAddUpload) return
+    fun importFile(uri: Uri) = importFiles(listOf(uri))
+    fun importFiles(uris: List<Uri>) {
+        if (uris.isEmpty() || !canAddUpload) return
+        try {
+            val batch = ImportBatch(uris, client, uploads, folder, library?.folders ?: emptyList(), ::readImport)
+            importBatch = batch; publishImportReview(batch)
+            importReviewVisible = true; activity("import_batch")
+            performImport { it.review() }
+        } catch (failure: Exception) { error = failure.message }
+    }
+    private suspend fun readImport(uri: Uri): ImportFile = withContext(Dispatchers.IO) {
         val resolver = getApplication<Application>().contentResolver
-        val destination = folder
-        val folders = library?.folders ?: emptyList()
-        val api = client
+        var name = "Import-${System.currentTimeMillis()}.bin"
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { name = cursor.getString(it) ?: name }
+                cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !cursor.isNull(it) }?.let {
+                    require(cursor.getLong(it) <= InputRules.MAX_BYTES) { "Files must be 25 MiB or smaller." }
+                }
+            }
+        }
+        val bytes = requireNotNull(resolver.openInputStream(uri)).use { stream ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val length = stream.read(buffer); if (length < 0) break
+                InputRules.size(output.size() + length); output.write(buffer, 0, length)
+            }
+            output.toByteArray()
+        }
+        ImportFile(name, bytes)
+    }
+    private fun performImport(refresh: Boolean = false, action: suspend (ImportBatch<Uri>) -> Boolean) {
+        if (busy) return
+        val batch = importBatch ?: return
         busy = true; error = null
         viewModelScope.launch {
             try {
-                val (name, bytes) = withContext(Dispatchers.IO) {
-                    var name = "Import-${System.currentTimeMillis()}.bin"
-                    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { name = cursor.getString(it) ?: name }
-                            cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !cursor.isNull(it) }?.let {
-                                require(cursor.getLong(it) <= InputRules.MAX_BYTES) { "Files must be 25 MiB or smaller." }
-                            }
-                        }
-                    }
-                    val bytes = requireNotNull(resolver.openInputStream(uri)).use { stream ->
-                        val output = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        while (true) {
-                            val length = stream.read(buffer); if (length < 0) break
-                            InputRules.size(output.size() + length); output.write(buffer, 0, length)
-                        }
-                        output.toByteArray()
-                    }
-                    name to bytes
+                action(batch)
+                if (!batch.hasRemaining) { importBatch = null; importReviewVisible = false }
+                if (refresh && uploads.state.value.phase == UploadPhase.SAVED) {
+                    try { library = client.library(folder, search, section == "trash") }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { error = "Saved, but the library could not refresh. Use Refresh to update the list." }
                 }
-                retainDraft(api, name, bytes, destination, folders)
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { error = failure.message ?: "This file could not be opened." }
-            finally { busy = false }
+            catch (failure: Exception) { error = failure.message }
+            finally { publishImportReview(batch); busy = false }
         }
     }
+    private fun publishImportReview(batch: ImportBatch<Uri>) {
+        importReview = if (batch.hasRemaining) ImportReviewState(batch.draft, batch.position, batch.total, batch.remaining, batch.error) else null
+    }
+    fun skipImport() = performImport { it.skip() }
+    fun continueImport() {
+        if (busy || importBatch == null) return
+        importReviewVisible = true; activity("import_continue"); performImport { it.review() }
+    }
+    fun pauseImport() {
+        if (!busy && importBatch != null) { importReviewVisible = false; activity("import_pause") }
+    }
+    fun clearReviewError() { error = null; importBatch?.clearError(); importReview = importReview?.copy(error = null) }
+    fun rememberImportReview(reviewed: UploadDraft, name: String, folder: String?) {
+        try { importBatch?.edit(reviewed, name, folder); error = null }
+        catch (failure: Exception) { error = failure.message }
+    }
+
     fun download(item: LibraryItem) {
         if (busy) return
         busy = true; error = null; activity("share")
