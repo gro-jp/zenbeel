@@ -248,6 +248,10 @@ jobs:
     needs: repository
     if: needs.repository.outputs.ios == 'true'
     runs-on: macos-15
+    # Share one hosted ARM macOS slot with its server package in this run.
+    concurrency:
+      group: ci-${{ github.run_id }}-${{ github.run_attempt }}-macos-15
+      cancel-in-progress: false
     timeout-minutes: 90
     env:
       ZENBEEL_MOBILE_PLATFORM: ios
@@ -381,6 +385,9 @@ jobs:
     name: Package / ${{ matrix.target }}
     needs: repository
     runs-on: ${{ matrix.runner }}
+    concurrency:
+      group: ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.runner }}
+      cancel-in-progress: false
     timeout-minutes: 60
     env:
       MACOSX_DEPLOYMENT_TARGET: "13.0"

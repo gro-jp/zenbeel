@@ -1,7 +1,18 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 appId: org.zenbeel.app
 ---
-- launchApp
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # The fixture wrapper has already started and awaited a fresh app task.
+      - launchApp:
+          stopApp: false
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp
 - tapOn:
     id: settings_tab
     enabled: true
@@ -37,7 +48,9 @@ appId: org.zenbeel.app
       platform: Android
     commands:
       - tapOn: Show roots
-      - tapOn: Downloads
+      - tapOn:
+          id: android:id/title
+          text: '^Downloads$'
       - longPressOn: ${FIRST_NAME}
       - tapOn: ${SECOND_NAME}
       - tapOn: ${THIRD_NAME}
