@@ -295,7 +295,8 @@ class NativeLibraryTests(unittest.TestCase):
             self.reopen_app(); self.upload_status('Upload not confirmed')
             self.assertEqual(self.encrypted_records(), before, 'Recovery must not rewrite retained ciphertext')
             self.assertEqual(len(proxy.uploads), 1, 'Process restart must not automatically transmit any file')
-            self.assertTrue(self.element('new_note').is_enabled())
+            self.wait.until(lambda _: self.element('new_note').is_enabled(),
+                            'Recovering four pending files must leave one queue slot after the library loads')
             self.tap('transfers_tab')
             # Lose the first result again: Resume must stop before the second file.
             with proxy.lock: proxy.injected = False
