@@ -122,8 +122,8 @@ Maestro explicitly waits up to 30 seconds before actions that require an enabled
 control, including after launch, connection and recovery. Appium uses its
 35-second UI wait. Visible status text alone does not
 mean the following action is enabled. The first iOS system-picker presentation
-has a 120-second readiness deadline: hosted simulator logs recorded Apple's
-document service starting 38 seconds after the tap. Its enabled Cancel button
+has a 300-second readiness deadline: hosted simulator logs recorded Apple's
+document service starting 154 seconds after the tap. Its enabled Cancel button
 must appear within that deadline; a blank picker still fails the lane.
 Transfer completion waits allow up to
 120 seconds for the native 90-second resource timeout, telemetry and rendering.
