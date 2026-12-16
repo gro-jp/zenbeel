@@ -62,7 +62,7 @@ appId: org.zenbeel.app
     commands:
       - extendedWaitUntil:
           visible:
-            id: DOC.browsingModeTabBar
+            text: '^Browse$'
           timeout: 30000
       # The sheet changes its tab coordinates while it is being presented.
       - waitForAnimationToEnd
