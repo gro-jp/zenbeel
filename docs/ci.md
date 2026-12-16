@@ -19,6 +19,14 @@ Maestro and Appium check. The Apple Silicon server package still builds and test
 on an ARM macOS runner. This keeps all platforms mandatory while reducing demand
 on the capacity-constrained hosted ARM pool.
 
+The iOS database fixture uses a checksum-pinned PostgreSQL 17.12 source build,
+cached by runner architecture and provisioning script. It preserves the upstream
+license and installs into the runner's temporary directory. The loopback-only
+fixture uses libc locales and trust authentication, with optional ICU, Readline,
+SSL and compression dependencies disabled. This avoids Homebrew's dependency
+source builds on Intel runners. Linux deployment gates continue to exercise the
+shipped database/container configuration.
+
 `main` requires a PR, the successful Merge gate, and an up-to-date branch. The rule
 applies to administrators too. Force pushes and branch deletion are disabled.
 Squash merges produce linear history. Source branches in this repository are

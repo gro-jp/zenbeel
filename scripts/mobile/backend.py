@@ -34,6 +34,21 @@ def use_native_postgres():
         raise ValueError('The Homebrew PostgreSQL fixture requires macOS')
     return platform.system() == 'Darwin' and (requested or os.environ.get('GITHUB_ACTIONS') == 'true')
 
+def native_postgres_binary():
+    configured = os.environ.get('ZENBEEL_POSTGRES_BIN')
+    if configured:
+        binary = Path(configured)
+    else:
+        prefix = subprocess.check_output(['brew', '--prefix', 'postgresql@17'], text=True).strip()
+        binary = Path(prefix) / 'bin'
+        if not (binary / 'initdb').is_file(): run('brew', 'install', 'postgresql@17')
+    if not all((binary / name).is_file() for name in ['postgres', 'initdb', 'pg_ctl', 'createdb']):
+        raise ValueError('Missing PostgreSQL fixture tools')
+    version = subprocess.check_output([str(binary / 'postgres'), '--version'], text=True, timeout=15)
+    if not version.startswith('postgres (PostgreSQL) 17.'):
+        raise ValueError('The mobile fixture requires PostgreSQL 17')
+    return binary
+
 def collector(state, port):
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -53,9 +68,7 @@ def start(state, port):
     owner = {'database': database, 'pids': [], 'state': str(state)}
     native_postgres = use_native_postgres()
     if native_postgres:
-        prefix = subprocess.check_output(['brew', '--prefix', 'postgresql@17'], text=True).strip()
-        binary = Path(prefix) / 'bin'
-        if not (binary / 'initdb').exists(): run('brew', 'install', 'postgresql@17')
+        binary = native_postgres_binary()
         data = state / 'postgres'
         run(str(binary / 'initdb'), '-D', str(data), '-U', 'zenbeel', '--auth=trust', '--no-locale', '--encoding=UTF8', stdout=subprocess.DEVNULL)
         pg_port = free_port()

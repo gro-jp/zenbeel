@@ -287,6 +287,12 @@ jobs:
         run: bash scripts/ci/run_suite.sh ios-unit
       - name: Verify pinned Swift crypto and preserved licenses
         run: python3 scripts/mobile/ios_licenses.py
+      - uses: actions/cache@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: ${{ runner.temp }}/zenbeel-mobile-postgres
+          key: postgres-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/mobile/postgres.py') }}
+      - name: Prepare pinned PostgreSQL fixture tools
+        run: python3 scripts/mobile/postgres.py --root "$RUNNER_TEMP/zenbeel-mobile-postgres"
       - name: Start isolated PostgreSQL and the real Rust server
         run: |
           cargo build --locked -p zenbeel-server
