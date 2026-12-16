@@ -287,7 +287,8 @@ jobs:
         run: bash scripts/ci/run_suite.sh ios-unit
       - name: Verify pinned Swift crypto and preserved licenses
         run: python3 scripts/mobile/ios_licenses.py
-      - uses: actions/cache@3edfce9056124e459a23f683a21433670d47daca
+      - uses: actions/cache/restore@3edfce9056124e459a23f683a21433670d47daca
+        id: postgres-cache
         with:
           path: ${{ runner.temp }}/zenbeel-mobile-postgres
           key: postgres-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/mobile/postgres.py') }}
@@ -301,6 +302,15 @@ jobs:
         run: |
           source "$RUNNER_TEMP/zenbeel-mobile-backend/backend.env"
           bash scripts/ci/run_suite.sh ios-integration
+      - name: Cache validated PostgreSQL fixture tools
+        if: steps.postgres-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: ${{ runner.temp }}/zenbeel-mobile-postgres
+          key: ${{ steps.postgres-cache.outputs.cache-primary-key }}
+      - name: Prepare the selected iOS runtime cache
+        timeout-minutes: 10
+        run: xcrun simctl runtime dyld_shared_cache update com.apple.CoreSimulator.SimRuntime.iOS-18-5
       - name: Provision an owned native device
         run: python3 scripts/mobile/device.py start --platform ios --state "$RUNNER_TEMP/zenbeel-mobile-device"
       - name: Build the native app and test runner
