@@ -66,9 +66,19 @@ appId: org.zenbeel.app
           timeout: 30000
       # The sheet changes its tab coordinates while it is being presented.
       - waitForAnimationToEnd
-      - tapOn:
-          text: '^Browse$'
-      - tapOn: 'On My iPhone.*'
+      # The picker can restore local storage directly after an earlier import.
+      - runFlow:
+          when:
+            notVisible: '${FIXTURE_FOLDER}.*'
+          commands:
+            - tapOn: '^Browse$'
+            - waitForAnimationToEnd
+      - runFlow:
+          when:
+            notVisible: '${FIXTURE_FOLDER}.*'
+          commands:
+            - tapOn: 'On My iPhone.*'
+            - waitForAnimationToEnd
       - tapOn: '${FIXTURE_FOLDER}.*'
       - tapOn: '${FIRST_STEM}.*'
       - tapOn: '${SECOND_STEM}.*'
