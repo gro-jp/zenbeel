@@ -99,6 +99,11 @@ browser-to-backend trace path in Chromium, Firefox, and WebKit.
 
 Android harnesses use Gradle unit/instrumentation tests and real emulator flows;
 iOS harnesses select a shared Xcode scheme and simulator for XCTest/XCUITest.
+XCTest waits for controls to be enabled and hittable before tapping, and for
+the keyboard before typing into a field. Every entered filename, note and
+workspace address is read back exactly before the next action. These bounded
+waits preserve single Save, Retry and Resume actions; missing editors, missing
+keyboards and incomplete text still fail the lane.
 Maestro and Appium exercise the native library and system picker/share surfaces on both
 platforms. Both also run a lost-upload-response flow through an isolated HTTP proxy,
 terminate and reopen the app, then verify explicit unchanged retries, the original
