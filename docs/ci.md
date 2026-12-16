@@ -113,9 +113,9 @@ system picker, then Save, Skip and Cancel remaining and verify the exact saved
 bytes. Appium additionally verifies paused edits, workspace locking and oversized
 source retry. Fixture files live only in the selected disposable device's local
 provider. All import actions must reach OTLP; missing events fail the native lane.
-Appium waits for recovered controls within its existing UI deadline and retains
-diagnostics per test, including setup failures. Picker failures capture the screen
-and accessibility tree before their fixture files are removed.
+Maestro and Appium wait for recovered controls within their existing UI deadlines.
+Appium retains diagnostics per test, including setup failures. Picker failures
+capture the screen and accessibility tree before their fixture files are removed.
 The Swift license gate checks pinned source, crypto binary hashes and notices in
 the built app; packaging checks dependency notices in both native artifacts.
 Native tests verify image privacy and generated scan PDFs. Physical iOS

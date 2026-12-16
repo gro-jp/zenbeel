@@ -46,9 +46,11 @@ appId: org.zenbeel.app
       id: upload_status
       text: Upload not confirmed
     timeout: 30000
-- assertVisible:
-    id: new_note
-    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: new_note
+      enabled: true
+    timeout: 30000
 - stopApp
 - launchApp:
     clearState: false
@@ -57,9 +59,12 @@ appId: org.zenbeel.app
       id: upload_status
       text: Upload not confirmed
     timeout: 30000
-- assertVisible:
-    id: new_note
-    enabled: true
+# Recovery displays its pending status before the library refresh completes.
+- extendedWaitUntil:
+    visible:
+      id: new_note
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: retry_upload
     enabled: true
