@@ -12,12 +12,12 @@ lane is allowed only while its application does not exist. Checks have read-only
 repository permissions, use a pinned checkout action, and run on hosted runners.
 PR workflows do not receive deployment credentials or publish artifacts/releases.
 
-The iOS lane and Apple Silicon server package share a job concurrency group for
-each workflow attempt. They request ARM macOS runners one at a time because
-hosted capacity can expire simultaneous runner requests. Other platforms run in
-parallel; both macOS jobs remain mandatory. This uses GitHub's
-[job concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
-without cancelling the running job.
+The complete iOS lane runs on `macos-15-intel` with pinned Xcode 26.1, supported by
+the [hosted image](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-Readme.md).
+It builds the simulator bundle for both `arm64` and `x86_64` and runs every native,
+Maestro and Appium check. The Apple Silicon server package still builds and tests
+on an ARM macOS runner. This keeps all platforms mandatory while reducing demand
+on the capacity-constrained hosted ARM pool.
 
 `main` requires a PR, the successful Merge gate, and an up-to-date branch. The rule
 applies to administrators too. Force pushes and branch deletion are disabled.
