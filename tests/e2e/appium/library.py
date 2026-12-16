@@ -74,6 +74,7 @@ class NativeLibraryTests(unittest.TestCase):
     def tearDownClass(cls): cls.driver.quit()
 
     def setUp(self):
+        self.addCleanup(self.capture_failed_test)
         # A failed system picker must not leave subsequent cases behind its sheet.
         self.driver.terminate_app('org.zenbeel.app')
         if PLATFORM == 'android':
@@ -231,7 +232,8 @@ class NativeLibraryTests(unittest.TestCase):
             encrypted = self.encrypted_record()
             self.assertNotIn(content.encode(), encrypted)
             self.assertNotIn(name.encode(), encrypted)
-            self.assertTrue(self.element('new_note').is_enabled(), 'A durable pending file leaves room for another queued file')
+            self.wait.until(lambda _: self.element('new_note').is_enabled(),
+                            'A durable pending file must leave room for another queued file after refresh')
             self.tap('discard_upload'); self.tap('cancel_discard_upload')
             self.assertTrue(self.element('retry_upload').is_enabled())
             self.tap('settings_tab'); self.set_workspace_address('http://127.0.0.1:1')
@@ -239,7 +241,10 @@ class NativeLibraryTests(unittest.TestCase):
             self.reopen_app()
             self.upload_status('Upload not confirmed')
             self.assertEqual(len(proxy.uploads), 1, 'Recovery must wait for an explicit Retry')
-            self.assertTrue(self.element('new_note').is_enabled())
+            # Recovery publishes the pending status before its library refresh
+            # finishes. Check the control when that asynchronous work completes.
+            self.wait.until(lambda _: self.element('new_note').is_enabled(),
+                            'Recovery must enable another queued file after loading the original workspace')
             self.tap('settings_tab')
             recovered_address = self.element('workspace_url').get_attribute('value') if PLATFORM == 'ios' else self.element('workspace_url').text
             self.assertEqual(recovered_address, proxy.address, 'Recovery must restore the original workspace')
@@ -528,6 +533,15 @@ class NativeLibraryTests(unittest.TestCase):
         self.assertTrue(self.element('item_' + item['name']).is_displayed())
 
     def select_documents(self, fixture):
+        try:
+            self.select_documents_in_picker(fixture)
+        except Exception:
+            # Capture before DocumentFixtures removes its files; otherwise the
+            # system picker may navigate away and hide the failed state.
+            self.capture_diagnostics('document-picker')
+            raise
+
+    def select_documents_in_picker(self, fixture):
         self.tap('import_file')
         names = list(fixture.files)
         if PLATFORM == 'android':
@@ -670,14 +684,18 @@ class NativeLibraryTests(unittest.TestCase):
         self.connect_workspace(address)
         self.assertTrue(self.element('new_note').is_displayed())
 
-    def tearDown(self):
+    def capture_failed_test(self):
         if any(test is self and error for test, error in self._outcome.result.failures + self._outcome.result.errors):
-            directory = Path('artifacts/mobile'); directory.mkdir(parents=True, exist_ok=True)
-            try:
-                self.driver.save_screenshot(str(directory / f'appium-{PLATFORM}-failure.png'))
-                (directory / f'appium-{PLATFORM}-failure.xml').write_text(self.driver.page_source)
-            except Exception as error:
-                (directory / f'appium-{PLATFORM}-diagnostic-error.txt').write_text(str(error))
+            self.capture_diagnostics('failure')
+
+    def capture_diagnostics(self, stage):
+        directory = Path('artifacts/mobile'); directory.mkdir(parents=True, exist_ok=True)
+        prefix = f'appium-{PLATFORM}-{self._testMethodName}-{stage}'
+        try:
+            self.driver.save_screenshot(str(directory / (prefix + '.png')))
+            (directory / (prefix + '.xml')).write_text(self.driver.page_source)
+        except Exception as error:
+            (directory / (prefix + '-diagnostic-error.txt')).write_text(str(error))
 
 if __name__ == '__main__':
     program = unittest.main(verbosity=2, exit=False)
