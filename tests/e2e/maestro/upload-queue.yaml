@@ -41,9 +41,10 @@ appId: org.zenbeel.app
 - tapOn:
     id: name_input
 - inputText: ${FIRST_NAME}
-- tapOn:
-    id: note_body
-- inputText: First queued original.
+- runFlow:
+    file: enter-note-body.yaml
+    env:
+      NOTE_BODY: First queued original.
 - tapOn:
     id: save_note
     enabled: true
@@ -58,9 +59,10 @@ appId: org.zenbeel.app
 - tapOn:
     id: name_input
 - inputText: ${SECOND_NAME}
-- tapOn:
-    id: note_body
-- inputText: Second queued original.
+- runFlow:
+    file: enter-note-body.yaml
+    env:
+      NOTE_BODY: Second queued original.
 - tapOn:
     id: save_note
     enabled: true

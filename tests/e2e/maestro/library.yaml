@@ -63,10 +63,10 @@ appId: org.zenbeel.app
     id: name_input
     enabled: true
 - inputText: ${NOTE_NAME}
-- tapOn:
-    id: note_body
-    enabled: true
-- inputText: Written through the native Maestro flow.
+- runFlow:
+    file: enter-note-body.yaml
+    env:
+      NOTE_BODY: Written through the native Maestro flow.
 - tapOn:
     id: save_note
     enabled: true

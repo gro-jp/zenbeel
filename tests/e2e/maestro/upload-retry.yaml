@@ -35,9 +35,10 @@ appId: org.zenbeel.app
 - tapOn:
     id: name_input
 - inputText: ${NOTE_NAME}
-- tapOn:
-    id: note_body
-- inputText: Retained through a lost response.
+- runFlow:
+    file: enter-note-body.yaml
+    env:
+      NOTE_BODY: Retained through a lost response.
 - tapOn:
     id: save_note
     enabled: true

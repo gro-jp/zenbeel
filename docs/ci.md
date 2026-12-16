@@ -114,6 +114,9 @@ bytes. Appium additionally verifies paused edits, workspace locking and oversize
 source retry. Fixture files live only in the selected disposable device's local
 provider. All import actions must reach OTLP; missing events fail the native lane.
 Maestro and Appium wait for recovered controls within their existing UI deadlines.
+Maestro reads back each note fixture before Save. Bounded retries apply only to
+text entry; Save and transfer assertions each run once. Download mismatches
+include the received byte count and a bounded preview of the synthetic fixture.
 Appium retains diagnostics per test, including setup failures. Picker failures
 capture the screen and accessibility tree before their fixture files are removed.
 The Swift license gate checks pinned source, crypto binary hashes and notices in
