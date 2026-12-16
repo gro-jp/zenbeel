@@ -6,11 +6,21 @@ appId: org.zenbeel.app
 - retry:
     maxRetries: 2
     commands:
+      - extendedWaitUntil:
+          visible:
+            id: note_body
+            enabled: true
+          timeout: 30000
       - tapOn:
           id: note_body
           enabled: true
       - eraseText
       - inputText: ${NOTE_BODY}
+      - extendedWaitUntil:
+          visible:
+            id: note_body
+            text: ${NOTE_BODY}
+          timeout: 30000
       - copyTextFrom:
           id: note_body
       - assertTrue: ${maestro.copiedText === NOTE_BODY}

@@ -14,6 +14,11 @@ appId: org.zenbeel.app
       id: import_file
     direction: LEFT
     duration: 500
+- extendedWaitUntil:
+    visible:
+      id: scan_document
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: scan_document
     enabled: true
@@ -40,6 +45,11 @@ appId: org.zenbeel.app
       id: scan_page_count
       text: '1 / 5 pages'
     timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: capture_scan
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: capture_scan
     enabled: true
@@ -47,6 +57,11 @@ appId: org.zenbeel.app
     visible:
       id: scan_page_count
       text: '2 / 5 pages'
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: capture_scan
+      enabled: true
     timeout: 30000
 - tapOn:
     id: capture_scan
@@ -56,6 +71,11 @@ appId: org.zenbeel.app
       id: scan_page_count
       text: '3 / 5 pages'
     timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: capture_scan
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: capture_scan
     enabled: true
@@ -63,6 +83,11 @@ appId: org.zenbeel.app
     visible:
       id: scan_page_count
       text: '4 / 5 pages'
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: capture_scan
+      enabled: true
     timeout: 30000
 - tapOn:
     id: capture_scan
@@ -117,6 +142,11 @@ appId: org.zenbeel.app
 - assertVisible:
     id: scan_review_position
     text: Page 1 of 4
+- extendedWaitUntil:
+    visible:
+      id: save_scan
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: save_scan
     enabled: true
@@ -133,6 +163,11 @@ appId: org.zenbeel.app
 - assertVisible:
     id: review_destination_name
     text: All files
+- extendedWaitUntil:
+    visible:
+      id: save_upload_review
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: save_upload_review
     enabled: true
@@ -148,6 +183,11 @@ appId: org.zenbeel.app
     id: search_input
     text: 'Scan-Reviewed-'
 - hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: search_button
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: search_button
     enabled: true

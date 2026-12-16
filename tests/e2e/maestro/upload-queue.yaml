@@ -24,17 +24,35 @@ appId: org.zenbeel.app
       platform: Android
     commands:
       - hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: connect_workspace
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: connect_workspace
     enabled: true
     retryTapIfNoChange: true
 - extendedWaitUntil:
-    notVisible:
-      id: error_message
-    timeout: 15000
+    visible:
+      id: connect_workspace
+      enabled: true
+    timeout: 30000
+- assertNotVisible:
+    id: error_message
+- extendedWaitUntil:
+    visible:
+      id: library_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: library_tab
     enabled: true
+- extendedWaitUntil:
+    visible:
+      id: new_note
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: new_note
     enabled: true
@@ -45,6 +63,11 @@ appId: org.zenbeel.app
     file: enter-note-body.yaml
     env:
       NOTE_BODY: First queued original.
+- extendedWaitUntil:
+    visible:
+      id: save_note
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: save_note
     enabled: true
@@ -52,6 +75,11 @@ appId: org.zenbeel.app
     visible:
       id: upload_status
       text: Upload not confirmed
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: new_note
+      enabled: true
     timeout: 30000
 - tapOn:
     id: new_note
@@ -63,6 +91,11 @@ appId: org.zenbeel.app
     file: enter-note-body.yaml
     env:
       NOTE_BODY: Second queued original.
+- extendedWaitUntil:
+    visible:
+      id: save_note
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: save_note
     enabled: true
@@ -79,12 +112,23 @@ appId: org.zenbeel.app
       id: upload_status
       text: Upload not confirmed
     timeout: 30000
+# The recovered status appears before the original workspace finishes loading.
+- extendedWaitUntil:
+    visible:
+      id: transfers_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: transfers_tab
     enabled: true
 - assertVisible:
     id: transfer_count
     text: '2 pending.*'
+- extendedWaitUntil:
+    visible:
+      id: resume_transfers
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: resume_transfers
     enabled: true
@@ -97,11 +141,21 @@ appId: org.zenbeel.app
     id: upload_status
     text: Saved
 - takeScreenshot: artifacts/mobile/maestro-upload-queue
+- extendedWaitUntil:
+    visible:
+      id: dismiss_upload
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: dismiss_upload
     enabled: true
 # Relaunching the app already closed the editor and keyboard. A Back-based
 # keyboard dismissal here would leave the app on Android.
+- extendedWaitUntil:
+    visible:
+      id: settings_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: settings_tab
     enabled: true
@@ -118,10 +172,20 @@ appId: org.zenbeel.app
       platform: Android
     commands:
       - hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: connect_workspace
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: connect_workspace
     enabled: true
     retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: library_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: library_tab
     enabled: true

@@ -23,6 +23,11 @@ appId: org.zenbeel.app
 - tapOn:
     id: settings_tab
     enabled: true
+- extendedWaitUntil:
+    visible:
+      id: workspace_url
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: workspace_url
     enabled: true
@@ -38,6 +43,11 @@ appId: org.zenbeel.app
       platform: Android
     commands:
       - hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: connect_workspace
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: connect_workspace
     enabled: true
@@ -49,6 +59,11 @@ appId: org.zenbeel.app
     timeout: 15000
 - assertNotVisible:
     id: error_message
+- extendedWaitUntil:
+    visible:
+      id: library_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: library_tab
     enabled: true
@@ -56,9 +71,19 @@ appId: org.zenbeel.app
     visible:
       id: new_note
     timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: new_note
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: new_note
     enabled: true
+- extendedWaitUntil:
+    visible:
+      id: name_input
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: name_input
     enabled: true
@@ -67,9 +92,19 @@ appId: org.zenbeel.app
     file: enter-note-body.yaml
     env:
       NOTE_BODY: Written through the native Maestro flow.
+- extendedWaitUntil:
+    visible:
+      id: save_note
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: save_note
     enabled: true
+- extendedWaitUntil:
+    visible:
+      id: search_input
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: search_input
     enabled: true
@@ -80,6 +115,11 @@ appId: org.zenbeel.app
       platform: Android
     commands:
       - hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: search_button
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: search_button
     enabled: true
@@ -87,15 +127,35 @@ appId: org.zenbeel.app
     visible:
       id: item_${NOTE_NAME}
     timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: item_${NOTE_NAME}
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: item_${NOTE_NAME}
     enabled: true
+- extendedWaitUntil:
+    visible:
+      id: trash_item
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: trash_item
     enabled: true
+- extendedWaitUntil:
+    visible:
+      id: trash_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: trash_tab
     enabled: true
+- extendedWaitUntil:
+    visible:
+      id: search_input
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: search_input
     enabled: true
@@ -106,6 +166,11 @@ appId: org.zenbeel.app
       platform: Android
     commands:
       - hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: search_button
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: search_button
     enabled: true
@@ -113,15 +178,35 @@ appId: org.zenbeel.app
     visible:
       id: item_${NOTE_NAME}
     timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: item_${NOTE_NAME}
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: item_${NOTE_NAME}
     enabled: true
+- extendedWaitUntil:
+    visible:
+      id: restore_item
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: restore_item
     enabled: true
+- extendedWaitUntil:
+    visible:
+      id: library_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: library_tab
     enabled: true
+- extendedWaitUntil:
+    visible:
+      id: search_input
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: search_input
     enabled: true
@@ -132,12 +217,22 @@ appId: org.zenbeel.app
       platform: Android
     commands:
       - hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: search_button
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: search_button
     enabled: true
 - extendedWaitUntil:
     visible:
       id: item_${NOTE_NAME}
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: import_file
+      enabled: true
     timeout: 30000
 - tapOn:
     id: import_file

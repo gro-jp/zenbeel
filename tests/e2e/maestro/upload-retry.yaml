@@ -2,6 +2,11 @@
 appId: org.zenbeel.app
 ---
 - launchApp
+- extendedWaitUntil:
+    visible:
+      id: settings_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: settings_tab
     enabled: true
@@ -18,17 +23,35 @@ appId: org.zenbeel.app
       platform: Android
     commands:
       - hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: connect_workspace
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: connect_workspace
     enabled: true
     retryTapIfNoChange: true
 - extendedWaitUntil:
-    notVisible:
-      id: error_message
-    timeout: 15000
+    visible:
+      id: connect_workspace
+      enabled: true
+    timeout: 30000
+- assertNotVisible:
+    id: error_message
+- extendedWaitUntil:
+    visible:
+      id: library_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: library_tab
     enabled: true
+- extendedWaitUntil:
+    visible:
+      id: new_note
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: new_note
     enabled: true
@@ -39,6 +62,11 @@ appId: org.zenbeel.app
     file: enter-note-body.yaml
     env:
       NOTE_BODY: Retained through a lost response.
+- extendedWaitUntil:
+    visible:
+      id: save_note
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: save_note
     enabled: true
@@ -66,6 +94,11 @@ appId: org.zenbeel.app
       id: new_note
       enabled: true
     timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: retry_upload
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: retry_upload
     enabled: true
@@ -77,11 +110,21 @@ appId: org.zenbeel.app
 - assertNotVisible:
     id: retry_upload
 - takeScreenshot: artifacts/mobile/maestro-upload-retry
+- extendedWaitUntil:
+    visible:
+      id: dismiss_upload
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: dismiss_upload
     enabled: true
 # Relaunching the app already closed the editor and keyboard. A Back-based
 # keyboard dismissal here would leave the app on Android.
+- extendedWaitUntil:
+    visible:
+      id: settings_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: settings_tab
     enabled: true
@@ -98,10 +141,20 @@ appId: org.zenbeel.app
       platform: Android
     commands:
       - hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: connect_workspace
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: connect_workspace
     enabled: true
     retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: library_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: library_tab
     enabled: true
