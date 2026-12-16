@@ -60,9 +60,14 @@ appId: org.zenbeel.app
     when:
       platform: iOS
     commands:
+      - extendedWaitUntil:
+          visible:
+            id: DOC.browsingModeTabBar
+          timeout: 30000
+      # The sheet changes its tab coordinates while it is being presented.
+      - waitForAnimationToEnd
       - tapOn:
           text: '^Browse$'
-          optional: true
       - tapOn: 'On My iPhone.*'
       - tapOn: '${FIXTURE_FOLDER}.*'
       - tapOn: '${FIRST_STEM}.*'
