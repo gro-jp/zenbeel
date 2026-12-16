@@ -88,16 +88,20 @@ def maestro_retry(platform, device, queued=False):
                 items = [item for item in json.load(response)['items'] if item['name'] == name]
             assert len(items) == 1 and items[0]['id'] == proxy.uploads[0]['receipt']['id']
             with urllib.request.urlopen(base + '/files/' + items[0]['id'] + '/download', timeout=5) as response:
-                assert response.read() == (b'First queued original.' if queued else b'Retained through a lost response.')
+                original = b'First queued original.' if queued else b'Retained through a lost response.'
+                downloaded = response.read()
+                assert downloaded == original, f'Expected note {original!r}; got {downloaded[:80]!r} ({len(downloaded)} bytes)'
             if queued:
                 assert proxy.uploads[2]['key'] != proxy.uploads[0]['key']
                 with urllib.request.urlopen(base + '/api/v1/items?q=' + urllib.parse.quote(second), timeout=5) as response:
                     items = json.load(response)['items']
                 assert len(items) == 1 and items[0]['id'] == proxy.uploads[2]['receipt']['id']
                 with urllib.request.urlopen(base + '/files/' + items[0]['id'] + '/download', timeout=5) as response:
-                    assert response.read() == b'Second queued original.'
+                    downloaded = response.read()
+                    assert downloaded == b'Second queued original.', f'Expected second queued original; got {downloaded[:80]!r} ({len(downloaded)} bytes)'
             print(f'{platform}: {flow} verified distinct receipts and unchanged original bytes.')
         finally:
+            log.with_suffix('.fault.json').write_text(json.dumps(proxy.snapshot(), indent=2))
             if adb: subprocess.run([adb, '-s', device, 'reverse', '--remove', f'tcp:{proxy.port}'], check=True, capture_output=True)
 
 def maestro_import(platform, device):

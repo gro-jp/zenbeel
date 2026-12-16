@@ -248,7 +248,8 @@ jobs:
     needs: repository
     if: needs.repository.outputs.ios == 'true'
     runs-on: macos-15-intel
-    timeout-minutes: 90
+    # Universal build, XCTest, four Maestro flows and Appium run serially.
+    timeout-minutes: 120
     env:
       ZENBEEL_MOBILE_PLATFORM: ios
       DEVELOPER_DIR: /Applications/Xcode_26.1.app/Contents/Developer

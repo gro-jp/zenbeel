@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+appId: org.zenbeel.app
+---
+# Establish the exact synthetic original before Save. Only text entry is
+# repeated; uploads and recovery assertions run once in the calling flow.
+- retry:
+    maxRetries: 2
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: note_body
+            enabled: true
+          timeout: 30000
+      - tapOn:
+          id: note_body
+          enabled: true
+      - eraseText
+      - inputText: ${NOTE_BODY}
+      - extendedWaitUntil:
+          visible:
+            id: note_body
+            text: ${NOTE_BODY}
+          timeout: 30000
+      - copyTextFrom:
+          id: note_body
+      - assertTrue: ${maestro.copiedText === NOTE_BODY}

@@ -13,6 +13,11 @@ appId: org.zenbeel.app
       platform: iOS
     commands:
       - launchApp
+- extendedWaitUntil:
+    visible:
+      id: settings_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: settings_tab
     enabled: true
@@ -29,6 +34,11 @@ appId: org.zenbeel.app
       platform: Android
     commands:
       - hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: connect_workspace
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: connect_workspace
     enabled: true
@@ -37,9 +47,19 @@ appId: org.zenbeel.app
       id: connect_workspace
       enabled: true
     timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: library_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: library_tab
     enabled: true
+- extendedWaitUntil:
+    visible:
+      id: import_file
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: import_file
     enabled: true
@@ -89,6 +109,11 @@ appId: org.zenbeel.app
       id: import_progress
       text: File 1 of 3
     timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: skip_import
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: skip_import
     enabled: true
@@ -98,6 +123,11 @@ appId: org.zenbeel.app
 - copyTextFrom:
     id: review_name
 - evalScript: ${output.savedOriginal = maestro.copiedText}
+- extendedWaitUntil:
+    visible:
+      id: save_upload_review
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: save_upload_review
     enabled: true
@@ -105,12 +135,22 @@ appId: org.zenbeel.app
     visible:
       id: import_progress
       text: File 3 of 3
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: cancel_upload_review
+      enabled: true
     timeout: 30000
 - tapOn:
     id: cancel_upload_review
     enabled: true
 - assertNotVisible:
     id: import_progress
+- extendedWaitUntil:
+    visible:
+      id: library_tab
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: library_tab
     enabled: true
@@ -122,6 +162,11 @@ appId: org.zenbeel.app
       platform: Android
     commands:
       - hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: search_button
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: search_button
     enabled: true

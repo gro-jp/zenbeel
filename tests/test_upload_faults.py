@@ -72,6 +72,25 @@ class UploadFaultTests(unittest.TestCase):
             with urllib.request.urlopen(proxy.address + '/api/v1/items', timeout=5) as response: self.assertEqual(response.status, 200)
             self.assertEqual(len(self.calls), 1)
 
+    def test_fault_snapshot_retains_timing_without_headers_or_original_bytes(self):
+        with faults.UploadFaultServer(self.address) as proxy:
+            with self.assertRaises(urllib.error.HTTPError) as failure: self.upload(proxy)
+            failure.exception.read(); failure.exception.close()
+            with self.upload(proxy) as response: response.read()
+        evidence = proxy.snapshot()
+        self.assertTrue(evidence['injected'])
+        events = evidence['events']
+        self.assertEqual([e['status'] for e in events if e['phase'] == 'upstream_complete'], [200, 200])
+        self.assertEqual(sorted(e['status'] for e in events if e['phase'] == 'response_sent'), [200, 504])
+        self.assertEqual([e['seconds'] for e in events], sorted(e['seconds'] for e in events))
+        self.assertTrue(all(e['seconds'] >= 0 and e['method'] == 'POST' and e['path'] == '/api/v1/files' for e in events))
+        self.assertNotIn('token', json.dumps(evidence))
+        self.assertNotIn('original bytes', json.dumps(evidence))
+        evidence['uploads'][0]['receipt']['id'] = 'changed snapshot'
+        evidence['events'].clear()
+        self.assertEqual(proxy.snapshot()['uploads'][0]['receipt']['id'], 'saved-on-server')
+        self.assertTrue(proxy.snapshot()['events'])
+
     def test_successful_response_can_wait_for_a_device_storage_failure(self):
         with faults.UploadFaultServer(self.address, fault='response_pause') as proxy:
             def send():
