@@ -567,7 +567,6 @@ class NativeLibraryTests(unittest.TestCase):
             self.assertFalse(self.items(marker + '-1'))
             renamed = 'ReviewedBatch-' + marker + '.txt'
             self.fill('review_name', renamed)
-            if PLATFORM == 'android' and self.driver.is_keyboard_shown(): self.driver.hide_keyboard()
             self.tap('review_destination'); self.tap('review_folder_' + folder['id'])
             self.tap('pause_import')
             self.element('pending_import')
