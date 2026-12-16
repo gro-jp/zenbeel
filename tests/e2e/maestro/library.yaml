@@ -153,7 +153,11 @@ appId: org.zenbeel.app
       platform: iOS
     commands:
       - extendedWaitUntil:
-          visible: '^Cancel$'
+          visible:
+            text: '^Cancel$'
+            enabled: true
+            childOf:
+              id: FullDocumentManagerViewControllerNavigationBar
           timeout: 30000
       # The system picker loads asynchronously; settle its layout only after
       # Cancel exists, so a transient one-point accessibility frame is not tapped.
@@ -162,6 +166,10 @@ appId: org.zenbeel.app
       - tapOn:
           text: '^Cancel$'
           enabled: true
+          # The presentation host can expose another Cancel label outside the
+          # picker. Use the real button inside the system navigation bar.
+          childOf:
+            id: FullDocumentManagerViewControllerNavigationBar
           retryTapIfNoChange: true
 - extendedWaitUntil:
     visible:
