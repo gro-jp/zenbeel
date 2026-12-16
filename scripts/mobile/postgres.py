@@ -55,7 +55,7 @@ def provision(root):
         source = Path(temporary) / ('postgresql-' + VERSION)
         # This loopback-only fixture uses libc locales and trust authentication.
         # Avoid optional ICU, Readline, SSL and compression dependency builds.
-        subprocess.run([str(source / 'configure'), '--prefix=' + str(prefix), '--without-icu', '--without-readline', '--without-zlib'], cwd=source, check=True, timeout=180)
+        subprocess.run([str(source / 'configure'), '--prefix=' + str(prefix), '--without-icu', '--without-readline', '--without-zlib'], cwd=source, check=True, timeout=600)
         subprocess.run(['make', '-j', str(min(os.cpu_count() or 2, 4))], cwd=source, check=True, timeout=900)
         subprocess.run(['make', 'install'], cwd=source, check=True, timeout=180)
         shutil.copyfile(source / 'COPYRIGHT', prefix / 'COPYRIGHT')
