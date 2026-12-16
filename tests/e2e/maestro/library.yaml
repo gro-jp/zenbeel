@@ -253,7 +253,9 @@ appId: org.zenbeel.app
             enabled: true
             childOf:
               id: FullDocumentManagerViewControllerNavigationBar
-          timeout: 30000
+          # A fresh hosted simulator has taken 38 seconds to start Apple's
+          # document-picker service. Wait for its controls before interacting.
+          timeout: 120000
       # The system picker loads asynchronously; settle its layout only after
       # Cancel exists, so a transient one-point accessibility frame is not tapped.
       - waitForAnimationToEnd:
