@@ -175,7 +175,7 @@ appId: org.zenbeel.app
     visible:
       id: upload_status
       text: Saved
-    timeout: 30000
+    timeout: 120000
 - tapOn:
     id: search_input
 - inputText: Scan-Reviewed-

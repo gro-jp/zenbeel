@@ -74,7 +74,7 @@ appId: org.zenbeel.app
     visible:
       id: upload_status
       text: Upload not confirmed
-    timeout: 30000
+    timeout: 120000
 - extendedWaitUntil:
     visible:
       id: new_note
@@ -87,7 +87,7 @@ appId: org.zenbeel.app
     visible:
       id: upload_status
       text: Upload not confirmed
-    timeout: 30000
+    timeout: 120000
 # Recovery displays its pending status before the library refresh completes.
 - extendedWaitUntil:
     visible:
@@ -106,7 +106,7 @@ appId: org.zenbeel.app
     visible:
       id: upload_status
       text: Saved
-    timeout: 30000
+    timeout: 120000
 - assertNotVisible:
     id: retry_upload
 - takeScreenshot: artifacts/mobile/maestro-upload-retry

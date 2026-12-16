@@ -75,7 +75,7 @@ appId: org.zenbeel.app
     visible:
       id: upload_status
       text: Upload not confirmed
-    timeout: 30000
+    timeout: 120000
 - extendedWaitUntil:
     visible:
       id: new_note
@@ -103,7 +103,7 @@ appId: org.zenbeel.app
     visible:
       id: upload_status
       text: Queued
-    timeout: 30000
+    timeout: 120000
 - stopApp
 - launchApp:
     clearState: false
@@ -111,7 +111,7 @@ appId: org.zenbeel.app
     visible:
       id: upload_status
       text: Upload not confirmed
-    timeout: 30000
+    timeout: 120000
 # The recovered status appears before the original workspace finishes loading.
 - extendedWaitUntil:
     visible:
@@ -136,7 +136,7 @@ appId: org.zenbeel.app
     visible:
       id: transfer_count
       text: '0 pending.*'
-    timeout: 30000
+    timeout: 120000
 - assertVisible:
     id: upload_status
     text: Saved

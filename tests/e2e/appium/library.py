@@ -69,6 +69,9 @@ class NativeLibraryTests(unittest.TestCase):
             })
         cls.driver = webdriver.Remote('http://127.0.0.1:' + os.environ.get('ZENBEEL_APPIUM_PORT', '4723'), options=options)
         cls.wait = WebDriverWait(cls.driver, 35, ignored_exceptions=(StaleElementReferenceException,))
+        # Transfer completion can include the native client's 90-second resource
+        # timeout plus telemetry and rendering. Control discovery stays at 35s.
+        cls.transfer_wait = WebDriverWait(cls.driver, 120, ignored_exceptions=(StaleElementReferenceException,))
 
     @classmethod
     def tearDownClass(cls): cls.driver.quit()
@@ -146,8 +149,7 @@ class NativeLibraryTests(unittest.TestCase):
                 self.connect_workspace(proxy.address, proxy)
                 yield proxy
             finally:
-                evidence = {'address': proxy.address, 'fault': fault, 'library_connected': proxy.library_connected.is_set(),
-                            'injected': proxy.injected, 'uploads': proxy.uploads}
+                evidence = proxy.snapshot()
                 directory = Path('artifacts/mobile'); directory.mkdir(parents=True, exist_ok=True)
                 (directory / f'appium-{PLATFORM}-{self._testMethodName}-fault.json').write_text(json.dumps(evidence, indent=2))
                 if adb: subprocess.run([adb, '-s', os.environ['ZENBEEL_DEVICE'], 'reverse', '--remove', f'tcp:{proxy.port}'], check=True, capture_output=True)
@@ -156,7 +158,7 @@ class NativeLibraryTests(unittest.TestCase):
         self.tap('new_note'); self.fill('name_input', name); self.fill('note_body', text); self.tap('save_note')
 
     def upload_status(self, title):
-        self.wait.until(lambda _: self.element('upload_status').text == title)
+        self.transfer_wait.until(lambda _: self.element('upload_status').text == title)
 
     def has_element(self, identifier):
         return bool(self.driver.find_elements(AppiumBy.ACCESSIBILITY_ID if PLATFORM == 'ios' else AppiumBy.ID, identifier))
@@ -305,7 +307,7 @@ class NativeLibraryTests(unittest.TestCase):
             self.assertEqual(len(proxy.uploads), 2)
             self.assertEqual(self.encrypted_records(), before)
             self.tap('resume_transfers')
-            self.wait.until(lambda _: '0 pending' in self.element('transfer_count').text)
+            self.transfer_wait.until(lambda _: '0 pending' in self.element('transfer_count').text)
             self.upload_status('Saved')
             self.assertEqual(len(proxy.uploads), 6)
             self.assertEqual(len({attempt['key'] for attempt in proxy.uploads[:3]}), 1)
@@ -337,7 +339,7 @@ class NativeLibraryTests(unittest.TestCase):
                 self.assertIn(legacy, self.encrypted_records().values())
                 self.assertEqual(len(proxy.uploads), 1)
                 self.tap('transfers_tab'); self.tap('resume_transfers')
-                self.wait.until(lambda _: '0 pending' in self.element('transfer_count').text)
+                self.transfer_wait.until(lambda _: '0 pending' in self.element('transfer_count').text)
                 self.upload_status('Saved')
                 self.assertEqual(len(proxy.uploads), 3)
                 self.assertEqual(proxy.uploads[0], proxy.uploads[1], 'Legacy Retry must keep its request ID, bytes and receipt')

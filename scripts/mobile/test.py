@@ -101,6 +101,7 @@ def maestro_retry(platform, device, queued=False):
                     assert downloaded == b'Second queued original.', f'Expected second queued original; got {downloaded[:80]!r} ({len(downloaded)} bytes)'
             print(f'{platform}: {flow} verified distinct receipts and unchanged original bytes.')
         finally:
+            log.with_suffix('.fault.json').write_text(json.dumps(proxy.snapshot(), indent=2))
             if adb: subprocess.run([adb, '-s', device, 'reverse', '--remove', f'tcp:{proxy.port}'], check=True, capture_output=True)
 
 def maestro_import(platform, device):

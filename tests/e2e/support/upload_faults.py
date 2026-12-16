@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Loopback acceptance proxy: lose one committed response or its following refresh."""
+from copy import deepcopy
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -25,6 +27,8 @@ class UploadFaultServer:
         self.upstream = upstream.rstrip('/')
         self.fault = fault
         self.uploads = []
+        self.events = []
+        self.started = time.monotonic()
         self.injected = False
         self.lock = threading.Lock()
         self.library_connected = threading.Event()
@@ -40,16 +44,18 @@ class UploadFaultServer:
                 self.send_header('Connection', 'close')
                 self.end_headers(); self.wfile.write(body)
                 self.close_connection = True
+                owner.record(self.command, urllib.parse.urlsplit(self.path).path, 'response_sent', status)
 
             def forward(self):
                 if not self.path.startswith('/') or self.path.startswith('//'):
                     self.respond(400, b'{}'); return
+                path = urllib.parse.urlsplit(self.path).path
+                owner.record(self.command, path, 'received')
                 size = int(self.headers.get('Content-Length', '0'))
                 if not 0 <= size <= 26 * 1024 * 1024:
                     self.respond(413, b'{}'); return
                 body = self.rfile.read(size)
                 if len(body) != size: self.respond(400, b'{}'); return
-                path = urllib.parse.urlsplit(self.path).path
                 with owner.lock:
                     fail_refresh = (owner.fault == 'refresh' and not owner.injected
                                     and any(attempt['receipt'] for attempt in owner.uploads)
@@ -71,6 +77,7 @@ class UploadFaultServer:
                 with response:
                     result = response.read(); status = response.status
                     content_type = response.headers.get('Content-Type', 'application/json')
+                owner.record(self.command, path, 'upstream_complete', status)
                 if self.command == 'GET' and path == '/api/v1/items' and status == 200:
                     owner.library_connected.set()
                 lost = False
@@ -98,6 +105,18 @@ class UploadFaultServer:
         self.port = self.server.server_port
         self.address = f'http://127.0.0.1:{self.port}'
         self.worker = threading.Thread(target=self.server.serve_forever, kwargs={'poll_interval': .05}, daemon=True)
+
+    def record(self, method, path, phase, status=None):
+        with self.lock:
+            self.events.append({'seconds': round(time.monotonic() - self.started, 6),
+                                'method': method, 'path': path, 'phase': phase, 'status': status})
+
+    def snapshot(self):
+        # Synthetic receipt metadata and timings only: never headers or bodies.
+        with self.lock:
+            return deepcopy({'address': self.address, 'fault': self.fault,
+                             'library_connected': self.library_connected.is_set(),
+                             'injected': self.injected, 'uploads': self.uploads, 'events': self.events})
 
     def __enter__(self):
         self.worker.start(); return self

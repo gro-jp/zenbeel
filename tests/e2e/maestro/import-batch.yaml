@@ -135,7 +135,7 @@ appId: org.zenbeel.app
     visible:
       id: import_progress
       text: File 3 of 3
-    timeout: 30000
+    timeout: 120000
 - extendedWaitUntil:
     visible:
       id: cancel_upload_review
