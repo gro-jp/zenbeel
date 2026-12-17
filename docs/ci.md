@@ -49,6 +49,13 @@ automatically deleted after merge. There is no direct-push release bot bypass.
 
 Android compile/lint warnings are errors. Dependency version freshness is handled through weekly Dependabot PRs instead of a remote latest-version lookup during lint; committed lockfiles and the runtime license gate remain required.
 
+Android SDK provisioning retries only the SDK manager's recognized corrupt ZIP
+download error, at most three times within the original 15-minute install budget.
+Each attempt retains its output. Other errors fail immediately, and exhaustion
+still fails the lane before any emulator tests run. This handles the
+[reported intermittent archive failure](https://github.com/ReactiveCircus/android-emulator-runner/issues/496)
+without retrying application tests or deleting shared SDK state.
+
 The Rust quality lane runs the mandatory dependency license gate, formatting, warning-free Clippy and generated design-token checks. Unit/integration tests are written before implementation; acceptance tests exercise real browsers, services and encrypted files. No line-coverage percentage is claimed.
 
 ## Test lane contract

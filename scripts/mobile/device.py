@@ -13,6 +13,23 @@ import time
 def output(*args, **kwargs): return subprocess.check_output(args, text=True, **kwargs).strip()
 def run(*args, **kwargs): return subprocess.run(args, check=True, **kwargs)
 
+def install_android_packages(sdk, image):
+    """Retry a recognized corrupt SDK download within the original 15-minute budget."""
+    command = [str(sdk / 'cmdline-tools/latest/bin/sdkmanager'), 'platform-tools',
+               'emulator', 'platforms;android-35', 'build-tools;35.0.0', image]
+    deadline = time.monotonic() + 900
+    for attempt in range(1, 4):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0: raise subprocess.TimeoutExpired(command, 900)
+        result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, timeout=remaining)
+        print(result.stdout, flush=True)
+        if result.returncode == 0: return
+        if attempt == 3 or 'Error on ZipFile unknown archive' not in result.stdout:
+            result.check_returncode()
+        print(f'SDK archive download failed; retrying installation ({attempt + 1}/3).', flush=True)
+        time.sleep(5)
+
 def available_android_serial(adb, port=5560):
     if not 5554 <= port <= 5682 or port % 2:
         raise SystemExit('Emulator console ports must be even numbers from 5554 through 5682.')
@@ -41,7 +58,7 @@ def start(state, target):
         adb = str(sdk / 'platform-tools/adb')
         abi = 'arm64-v8a' if platform.system() == 'Darwin' and platform.machine() == 'arm64' else 'x86_64'
         image = 'system-images;android-35;default;' + abi
-        run(str(sdk / 'cmdline-tools/latest/bin/sdkmanager'), 'platform-tools', 'emulator', 'platforms;android-35', 'build-tools;35.0.0', image, timeout=900)
+        install_android_packages(sdk, image)
         port = int(os.environ.get('ZENBEEL_EMULATOR_PORT', '5560'))
         device = available_android_serial(adb, port)
         avd = state / 'avd'; avd.mkdir(exist_ok=True)
