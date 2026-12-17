@@ -25,9 +25,15 @@ PREFIX = 'zenbeel-v0.0.7-ios-simulator'
 
 
 def ios_install_in_progress(message):
-    """WDA exposes SpringBoard's transient installation state inside NSError text."""
-    return isinstance(message, str) and ('Error Domain=FBSOpenApplicationErrorDomain Code=6 '
-            '"Application "org.zenbeel.app" is installing or uninstalling, and cannot be launched."') in message
+    """Recognize SpringBoard's explicit transient busy states for this app."""
+    if not isinstance(message, str): return False
+    installing = ('Error Domain=FBSOpenApplicationErrorDomain Code=6 '
+                  '"Application "org.zenbeel.app" is installing or uninstalling, and cannot be launched."')
+    launch = ('Error Domain=FBSOpenApplicationServiceErrorDomain Code=1 '
+              '"The request to open "org.zenbeel.app" failed."')
+    preflight = ('Error Domain=FBSOpenApplicationErrorDomain Code=6 "Application failed preflight checks" '
+                 'UserInfo={BSErrorCodeDescription=Busy, NSLocalizedFailureReason=Application failed preflight checks}')
+    return installing in message or (launch in message and preflight in message)
 
 
 def debug_keystore_from_report(report, certificate):
