@@ -137,7 +137,7 @@ appId: org.zenbeel.app
     visible:
       id: cancel_upload_review
       enabled: true
-    timeout: 30000
+    timeout: 120000
 - tapOn:
     id: cancel_upload_review
     enabled: true

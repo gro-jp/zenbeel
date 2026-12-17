@@ -72,11 +72,12 @@ appId: org.zenbeel.app
       id: upload_status
       text: Upload not confirmed
     timeout: 120000
+# Status and enabled controls use one deadline from the last interaction.
 - extendedWaitUntil:
     visible:
       id: new_note
       enabled: true
-    timeout: 30000
+    timeout: 120000
 - tapOn:
     id: new_note
     enabled: true
@@ -113,7 +114,7 @@ appId: org.zenbeel.app
     visible:
       id: transfers_tab
       enabled: true
-    timeout: 30000
+    timeout: 120000
 - tapOn:
     id: transfers_tab
     enabled: true
@@ -141,7 +142,7 @@ appId: org.zenbeel.app
     visible:
       id: dismiss_upload
       enabled: true
-    timeout: 30000
+    timeout: 120000
 - tapOn:
     id: dismiss_upload
     enabled: true

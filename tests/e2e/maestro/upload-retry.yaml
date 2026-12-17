@@ -71,11 +71,13 @@ appId: org.zenbeel.app
       id: upload_status
       text: Upload not confirmed
     timeout: 120000
+# Maestro deducts previous assertions from the time since the last interaction.
+# Status and enabled controls share the transfer's 120-second deadline.
 - extendedWaitUntil:
     visible:
       id: new_note
       enabled: true
-    timeout: 30000
+    timeout: 120000
 - stopApp
 - launchApp:
     clearState: false
@@ -89,12 +91,12 @@ appId: org.zenbeel.app
     visible:
       id: new_note
       enabled: true
-    timeout: 30000
+    timeout: 120000
 - extendedWaitUntil:
     visible:
       id: retry_upload
       enabled: true
-    timeout: 30000
+    timeout: 120000
 - tapOn:
     id: retry_upload
     enabled: true
@@ -110,7 +112,7 @@ appId: org.zenbeel.app
     visible:
       id: dismiss_upload
       enabled: true
-    timeout: 30000
+    timeout: 120000
 - tapOn:
     id: dismiss_upload
     enabled: true

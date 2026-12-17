@@ -123,16 +123,22 @@ provider. All import actions must reach OTLP; missing events fail the native lan
 All four Maestro flows share a 120-second initial launch wait for the enabled
 workspace tab. A hosted iOS startup query exceeded the former 30-second deadline
 and returned after 50 seconds; its failure snapshot already contained the enabled
-tab. Subsequent actions wait up to 30 seconds for their required enabled control,
-including after connection and recovery. Appium uses its 35-second UI wait. Visible status text alone does not
+tab. Routine control waits use a 30-second deadline; transfer and recovery phases
+use the shared deadline described below. Appium uses its 35-second UI wait.
+Visible status text alone does not
 mean the following action is enabled. Each iOS system-picker presentation has a
 300-second readiness deadline: hosted simulator logs recorded Apple's document
 service starting 154 seconds after the first tap, and a later local presentation's
 first query returned after 54 seconds with Browse enabled. The library flow
 requires the enabled Cancel button; import requires enabled Browse before
 navigation. A blank picker still fails the lane.
-Transfer completion waits allow up to
-120 seconds for the native 90-second resource timeout, telemetry and rendering.
+Transfer completion and the enabled controls that follow it share a 120-second
+deadline for the native 90-second resource timeout, telemetry and rendering.
+The same budget covers status and enabled controls after recovery relaunches.
+[Maestro 2.13 measures these deadlines from the last interaction](https://github.com/mobile-dev-inc/Maestro/blob/cli-2.13.0/maestro-orchestra/src/main/java/maestro/orchestra/Orchestra.kt),
+deducting time spent in earlier assertions. A hosted recovery status check took
+27.6 seconds, leaving only 2.4 seconds for the former 30-second control check.
+Consecutive checks therefore use the same deadline; each remains required.
 The fault proxy preserves request/response timings and synthetic receipts on
 both success and failure, excluding request headers and original bodies.
 Maestro reads back each note fixture before Save. Bounded retries apply only to
