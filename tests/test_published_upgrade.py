@@ -19,6 +19,20 @@ spec.loader.exec_module(published)
 
 
 class PublishedUpgradeTests(unittest.TestCase):
+    def test_fixture_build_selects_the_pinned_compiler_without_changing_the_callers_environment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / 'rust-toolchain.toml').write_text('[toolchain]\nchannel = "1.100.1"\n')
+            compiler = root / 'toolchain/bin/rustc'; compiler.parent.mkdir(parents=True); compiler.touch()
+            environment = {'PATH': '/usr/local/bin:/usr/bin', 'RUSTC': '/usr/local/bin/rustc'}
+            with patch.object(published.subprocess, 'check_output', return_value=str(compiler) + '\n') as locate:
+                toolchain, actual = published.build_environment(root, environment)
+            self.assertEqual(toolchain, '1.100.1')
+            self.assertEqual(locate.call_args.args[0], ['rustup', 'which', '--toolchain', '1.100.1', 'rustc'])
+            self.assertEqual(actual['RUSTC'], str(compiler))
+            self.assertEqual(actual['PATH'].split(':')[0], str(compiler.parent))
+            self.assertEqual(environment, {'PATH': '/usr/local/bin:/usr/bin', 'RUSTC': '/usr/local/bin/rustc'})
+
     def test_only_new_or_changed_diagnostics_are_retained_for_this_run(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); source = root / 'source'; source.mkdir()
@@ -39,6 +53,7 @@ class PublishedUpgradeTests(unittest.TestCase):
             root = Path(directory).resolve()
             (root / 'VERSION').write_text('0.0.10\n')
             (root / 'rust-toolchain.toml').write_text('[toolchain]\nchannel = "1.100.1"\n')
+            compiler = root / 'rustc'; compiler.touch()
             state = root / 'owned'; unrelated = root / 'personal'; unrelated.mkdir()
             (unrelated / 'keep.txt').write_text('personal data')
             args = SimpleNamespace(state=state, candidate=root / 'candidate.apk', platform='android',
@@ -57,6 +72,7 @@ class PublishedUpgradeTests(unittest.TestCase):
             with patch.object(published, 'ROOT', root), patch.object(published, 'preflight'), \
                     patch.object(published, 'validate_candidate'), patch.object(published, 'prepare', return_value=root / 'baseline.apk'), \
                     patch.object(published.subprocess, 'run', side_effect=execute), \
+                    patch.object(published.subprocess, 'check_output', return_value=str(compiler) + '\n'), \
                     patch.object(published.appium_runner, 'run_suite', side_effect=RuntimeError('acceptance failed')), \
                     patch.object(published.device, 'stop') as stop_device, patch.object(published.backend, 'stop') as stop_backend:
                 with self.assertRaisesRegex(RuntimeError, 'acceptance failed'): published.verify(args)

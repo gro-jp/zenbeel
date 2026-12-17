@@ -100,6 +100,16 @@ def copy_diagnostics(source, target, platform, before):
         if before.get(path) != stamp: shutil.copy2(path, target / path.name)
 
 
+def build_environment(root, environment):
+    toolchain = tomllib.loads((root / 'rust-toolchain.toml').read_text())['toolchain']['channel']
+    compiler = Path(subprocess.check_output(['rustup', 'which', '--toolchain', toolchain, 'rustc'],
+                                            cwd=root, env=environment, text=True).strip())
+    if not compiler.is_absolute() or not compiler.is_file(): raise ValueError('The pinned Rust compiler is unavailable')
+    build_env = dict(environment, RUSTC=str(compiler),
+                     PATH=str(compiler.parent) + os.pathsep + (environment.get('PATH') or os.defpath))
+    return toolchain, build_env
+
+
 def verify(args):
     state = args.state.resolve()
     version = 'v' + (ROOT / 'VERSION').read_text().strip()
@@ -123,9 +133,9 @@ def verify(args):
     diagnostics_source = ROOT / 'artifacts/mobile'
     previous_diagnostics = diagnostic_snapshot(diagnostics_source, args.platform)
     try:
-        toolchain = tomllib.loads((ROOT / 'rust-toolchain.toml').read_text())['toolchain']['channel']
+        toolchain, build_env = build_environment(ROOT, env)
         subprocess.run(['rustup', 'run', toolchain, 'cargo', 'build', '--locked', '-p', 'zenbeel-server'],
-                       cwd=ROOT, env=env, check=True, timeout=1800)
+                       cwd=ROOT, env=build_env, check=True, timeout=1800)
         subprocess.run([sys.executable, str(ROOT / 'scripts/mobile/backend.py'), 'start', '--state', str(backend_state),
                         '--port', str(args.port)], cwd=ROOT, env=env, check=True, timeout=1200)
         env.update(fixture_environment(backend_state))

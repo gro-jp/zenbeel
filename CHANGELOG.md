@@ -17,6 +17,8 @@ version compatibility.
 
 ### Fixed
 
+- The standalone installer defaults to the current release instead of v0.0.2. CI checks installer and iOS version alignment with the release counter.
+- The isolated upgrade server selects both pinned Cargo and its matching compiler without changing the user's global toolchain settings.
 - Native acceptance explicitly preserves app data when attaching Appium. Upgrade comparisons use journal-relative paths so iOS data-container relocation does not falsely report changed ciphertext.
 - Appium startup rejects occupied ports before building or attaching to a server; failed acceptance stops only its own server.
 
