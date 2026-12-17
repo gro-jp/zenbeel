@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Run the native Python suite against a loopback-only Appium server."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -8,23 +9,53 @@ import sys
 import time
 import urllib.request
 
-root = Path(__file__).resolve().parents[2]
-diagnostics = root / 'artifacts/mobile'
-diagnostics.mkdir(parents=True, exist_ok=True)
-port = os.environ.get('ZENBEEL_APPIUM_PORT', '4723')
-driver = {'ios': 'xcuitest', 'android': 'uiautomator2'}[os.environ['ZENBEEL_MOBILE_PLATFORM']]
-with (diagnostics / ('appium-' + os.environ['ZENBEEL_MOBILE_PLATFORM'] + '.log')).open('w') as log:
-    server = subprocess.Popen([os.environ['ZENBEEL_APPIUM'], '--address', '127.0.0.1', '--port', port, '--use-drivers', driver, '--log-timestamp', '--log-no-colors'], stdout=log, stderr=log)
-    try:
-        for _ in range(120):
-            if server.poll() is not None: raise RuntimeError('Appium exited during startup')
-            try:
-                with urllib.request.urlopen('http://127.0.0.1:' + port + '/status', timeout=1) as response:
-                    if response.status == 200: break
-            except OSError: time.sleep(.5)
-        else: raise RuntimeError('Appium did not become ready')
-        subprocess.run([sys.executable, str(root / 'tests/e2e/appium/library.py'), *sys.argv[1:]], check=True)
-    finally:
-        server.terminate()
-        try: server.wait(timeout=30)
-        except subprocess.TimeoutExpired: server.kill(); server.wait()
+def appium_command(root, env):
+    platform = env['ZENBEEL_MOBILE_PLATFORM']
+    driver = {'ios': 'xcuitest', 'android': 'uiautomator2'}[platform]
+    command = [env['ZENBEEL_APPIUM'], '--address', '127.0.0.1', '--port', env.get('ZENBEEL_APPIUM_PORT', '4723'),
+               '--use-drivers', driver, '--log-timestamp', '--log-no-colors']
+    if platform == 'ios':
+        project = Path(env['APPIUM_HOME']) / 'node_modules/appium-xcuitest-driver/node_modules/appium-webdriveragent/WebDriverAgent.xcodeproj'
+        if not project.is_dir(): raise RuntimeError('Installed WebDriverAgent project is missing')
+        derived = root / 'artifacts/appium-ios-build'
+        log_path = root / 'artifacts/mobile/appium-ios-build.log'
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        print('Building WebDriverAgent before Appium session creation; log: ' + str(log_path), flush=True)
+        with log_path.open('w') as log:
+            subprocess.run(['xcodebuild', 'build-for-testing', '-project', str(project), '-scheme', 'WebDriverAgentRunner',
+                            '-destination', 'platform=iOS Simulator,id=' + env['ZENBEEL_DEVICE'],
+                            '-derivedDataPath', str(derived), 'GCC_TREAT_WARNINGS_AS_ERRORS=0', 'COMPILER_INDEX_STORE_ENABLE=NO'],
+                           env=env, check=True, timeout=1200, stdout=log, stderr=subprocess.STDOUT)
+        products = derived / 'Build/Products'
+        runner = products / 'Debug-iphonesimulator/WebDriverAgentRunner-Runner.app'
+        if not runner.is_dir() or not any(products.glob('WebDriverAgentRunner_iphonesimulator*.xctestrun')):
+            raise RuntimeError('WebDriverAgent build products are incomplete')
+        command.extend(['--default-capabilities', json.dumps({'appium:usePrebuiltWDA': True, 'appium:derivedDataPath': str(derived)})])
+        print('WebDriverAgent build complete; Appium will launch the built runner without rebuilding.', flush=True)
+    return command
+
+
+def main():
+    root = Path(__file__).resolve().parents[2]
+    diagnostics = root / 'artifacts/mobile'
+    diagnostics.mkdir(parents=True, exist_ok=True)
+    port = os.environ.get('ZENBEEL_APPIUM_PORT', '4723')
+    command = appium_command(root, os.environ)
+    with (diagnostics / ('appium-' + os.environ['ZENBEEL_MOBILE_PLATFORM'] + '.log')).open('w') as log:
+        server = subprocess.Popen(command, stdout=log, stderr=log)
+        try:
+            for _ in range(120):
+                if server.poll() is not None: raise RuntimeError('Appium exited during startup')
+                try:
+                    with urllib.request.urlopen('http://127.0.0.1:' + port + '/status', timeout=1) as response:
+                        if response.status == 200: break
+                except OSError: time.sleep(.5)
+            else: raise RuntimeError('Appium did not become ready')
+            subprocess.run([sys.executable, str(root / 'tests/e2e/appium/library.py'), *sys.argv[1:]], check=True)
+        finally:
+            server.terminate()
+            try: server.wait(timeout=30)
+            except subprocess.TimeoutExpired: server.kill(); server.wait()
+
+
+if __name__ == '__main__': main()

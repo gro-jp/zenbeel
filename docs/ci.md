@@ -137,6 +137,11 @@ four Maestro flows and Appium. Individual network deadlines and test assertions
 still apply.
 Appium retains diagnostics per test, including setup failures. Picker failures
 capture the screen and accessibility tree before their fixture files are removed.
+The iOS Appium entrypoint builds the installed WebDriverAgent before creating a
+session, then uses its prebuilt runner. Cold compilation has exhausted the
+600-second session request window on hosted simulators. The separate build has
+a 20-minute deadline and requires both the runner and test metadata; build errors
+and missing products fail acceptance. Its build log is retained with native results.
 The Swift license gate checks pinned source, crypto binary hashes and notices in
 the built app; packaging checks dependency notices in both native artifacts.
 Native tests verify image privacy and generated scan PDFs. Physical iOS
