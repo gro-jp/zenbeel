@@ -13,11 +13,7 @@ appId: org.zenbeel.app
       platform: iOS
     commands:
       - launchApp
-- extendedWaitUntil:
-    visible:
-      id: settings_tab
-      enabled: true
-    timeout: 30000
+- runFlow: wait-for-launch.yaml
 - tapOn:
     id: settings_tab
     enabled: true
@@ -83,7 +79,8 @@ appId: org.zenbeel.app
       - extendedWaitUntil:
           visible:
             text: '^Browse$'
-          timeout: 30000
+            enabled: true
+          timeout: 300000
       # The sheet changes its tab coordinates while it is being presented.
       - waitForAnimationToEnd
       # The picker can restore local storage directly after an earlier import.
@@ -140,7 +137,7 @@ appId: org.zenbeel.app
     visible:
       id: cancel_upload_review
       enabled: true
-    timeout: 30000
+    timeout: 120000
 - tapOn:
     id: cancel_upload_review
     enabled: true

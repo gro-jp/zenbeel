@@ -23,6 +23,20 @@ class UpgradeBaselineTests(unittest.TestCase):
                 'UserInfo={NSUnderlyingError={Error Domain=FBSOpenApplicationErrorDomain Code=6 '
                 '"Application "org.zenbeel.app" is installing or uninstalling, and cannot be launched."}}')
         self.assertTrue(upgrade.ios_install_in_progress(busy))
+        preflight = ('Error Domain=FBSOpenApplicationServiceErrorDomain Code=1 '
+                     '"The request to open "org.zenbeel.app" failed." '
+                     'UserInfo={BSErrorCodeDescription=RequestDenied, NSUnderlyingError=0x123 {'
+                     'Error Domain=FBSOpenApplicationErrorDomain Code=6 "Application failed preflight checks" '
+                     'UserInfo={BSErrorCodeDescription=Busy, NSLocalizedFailureReason=Application failed preflight checks}}}')
+        self.assertTrue(upgrade.ios_install_in_progress(preflight))
+        for message in [preflight.replace('Code=6 ', 'Code=60 '),
+                        preflight.replace('Code=1 ', 'Code=10 '),
+                        preflight.replace('FBSOpenApplicationErrorDomain', 'OtherErrorDomain'),
+                        preflight.replace('org.zenbeel.app', 'org.other.app'),
+                        preflight.replace('BSErrorCodeDescription=Busy,', 'BSErrorCodeDescription=InvalidSignature,'),
+                        preflight.replace('Application failed preflight checks', 'Application has crashed')]:
+            with self.subTest(message=message):
+                self.assertFalse(upgrade.ios_install_in_progress(message))
         for message in [busy.replace('Code=6 ', 'Code=60 '),
                         busy.replace('FBSOpenApplicationErrorDomain', 'OtherErrorDomain'),
                         busy.replace('org.zenbeel.app', 'org.other.app'),

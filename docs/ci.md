@@ -99,6 +99,13 @@ browser-to-backend trace path in Chromium, Firefox, and WebKit.
 
 Android harnesses use Gradle unit/instrumentation tests and real emulator flows;
 iOS harnesses select a shared Xcode scheme and simulator for XCTest/XCUITest.
+XCTest waits for controls to be enabled and hittable before tapping, and for
+the keyboard before typing into a field. Every entered filename, note and
+workspace address is read back exactly within the same 30-second UI deadline
+before the next action. Hosted XCTest snapshots can still contain a partial value
+after the full value is visible, so a fresh read must fit within the deadline.
+These waits preserve single Save, Retry and Resume actions; missing editors,
+missing keyboards and incomplete text still fail the lane.
 Maestro and Appium exercise the native library and system picker/share surfaces on both
 platforms. Both also run a lost-upload-response flow through an isolated HTTP proxy,
 terminate and reopen the app, then verify explicit unchanged retries, the original
@@ -113,15 +120,25 @@ system picker, then Save, Skip and Cancel remaining and verify the exact saved
 bytes. Appium additionally verifies paused edits, workspace locking and oversized
 source retry. Fixture files live only in the selected disposable device's local
 provider. All import actions must reach OTLP; missing events fail the native lane.
-Maestro explicitly waits up to 30 seconds before actions that require an enabled
-control, including after launch, connection and recovery. Appium uses its
-35-second UI wait. Visible status text alone does not
-mean the following action is enabled. The first iOS system-picker presentation
-has a 120-second readiness deadline: hosted simulator logs recorded Apple's
-document service starting 38 seconds after the tap. Its enabled Cancel button
-must appear within that deadline; a blank picker still fails the lane.
-Transfer completion waits allow up to
-120 seconds for the native 90-second resource timeout, telemetry and rendering.
+All four Maestro flows share a 120-second initial launch wait for the enabled
+workspace tab. A hosted iOS startup query exceeded the former 30-second deadline
+and returned after 50 seconds; its failure snapshot already contained the enabled
+tab. Routine control waits use a 30-second deadline; transfer and recovery phases
+use the shared deadline described below. Appium uses its 35-second UI wait.
+Visible status text alone does not
+mean the following action is enabled. Each iOS system-picker presentation has a
+300-second readiness deadline: hosted simulator logs recorded Apple's document
+service starting 154 seconds after the first tap, and a later local presentation's
+first query returned after 54 seconds with Browse enabled. The library flow
+requires the enabled Cancel button; import requires enabled Browse before
+navigation. A blank picker still fails the lane.
+Transfer completion and the enabled controls that follow it share a 120-second
+deadline for the native 90-second resource timeout, telemetry and rendering.
+The same budget covers status and enabled controls after recovery relaunches.
+[Maestro 2.13 measures these deadlines from the last interaction](https://github.com/mobile-dev-inc/Maestro/blob/cli-2.13.0/maestro-orchestra/src/main/java/maestro/orchestra/Orchestra.kt),
+deducting time spent in earlier assertions. A hosted recovery status check took
+27.6 seconds, leaving only 2.4 seconds for the former 30-second control check.
+Consecutive checks therefore use the same deadline; each remains required.
 The fault proxy preserves request/response timings and synthetic receipts on
 both success and failure, excluding request headers and original bodies.
 Maestro reads back each note fixture before Save. Bounded retries apply only to
@@ -132,6 +149,16 @@ four Maestro flows and Appium. Individual network deadlines and test assertions
 still apply.
 Appium retains diagnostics per test, including setup failures. Picker failures
 capture the screen and accessibility tree before their fixture files are removed.
+Import-progress text is read inside the bounded wait so a SwiftUI label replaced
+after source loading is looked up again before its expected value is asserted.
+The iOS Appium entrypoint builds the installed WebDriverAgent before creating a
+session, then uses its prebuilt runner. Cold compilation has exhausted the
+600-second session request window on hosted simulators. The separate build has
+a 20-minute deadline and requires both the runner and test metadata; build errors
+and missing products fail acceptance. Its build log is retained with native results.
+After an in-place iOS installation, activation waits within the existing UI
+deadline for SpringBoard's explicit installing/uninstalling or preflight Busy
+response for `org.zenbeel.app`. Other launch failures still fail immediately.
 The Swift license gate checks pinned source, crypto binary hashes and notices in
 the built app; packaging checks dependency notices in both native artifacts.
 Native tests verify image privacy and generated scan PDFs. Physical iOS
