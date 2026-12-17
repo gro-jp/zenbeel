@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import tarfile
 import zipfile
-from release_artifacts import validate_names, write_checksums, verify_checksums
+from release_artifacts import validate_names, write_checksums, verify_checksums, verify_upgrade_reports
 from release_version import next_version
 
 def gh(*args, check=True, **kwargs):
@@ -24,6 +24,7 @@ if existing.returncode == 0 and not json.loads(existing.stdout)['isDraft']:
     tag_sha = subprocess.check_output(['git', 'rev-list', '-n', '1', version], text=True).strip()
     if tag_sha != sha: raise SystemExit('Published counter belongs to a different commit')
     print(f'{version} is already published; no artifacts were changed.'); raise SystemExit(0)
+verify_upgrade_reports(root, version, sha, Path('artifacts/upgrade-evidence'))
 for archive in root.glob('zenbeel-v*.tar.gz'):
     with tarfile.open(archive) as bundle:
         commits = [m for m in bundle.getmembers() if m.name.endswith('/SOURCE_COMMIT')]

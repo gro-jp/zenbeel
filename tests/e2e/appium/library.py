@@ -26,7 +26,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'support'))
 from upload_faults import UploadFaultServer
 from native_results import require_passing_unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'scripts/mobile'))
-from upgrade import prepare as prepare_upgrade, CURRENT as CURRENT_PREVIEW, ios_install_in_progress
+from upgrade import (prepare as prepare_upgrade, CURRENT as CURRENT_PREVIEW, ios_install_in_progress,
+                     baseline, preserving_capabilities, relative_records, record_fingerprints)
 from import_fixture import DocumentFixtures
 
 PLATFORM = os.environ['ZENBEEL_MOBILE_PLATFORM']
@@ -46,27 +47,35 @@ def prepare_ios_photo():
     return original
 
 class NativeLibraryTests(unittest.TestCase):
+    current_preview = CURRENT_PREVIEW
+    candidate = {'version': 'v' + Path('VERSION').read_text().strip(), 'kind': 'ci'}
     @classmethod
     def setUpClass(cls):
         cls.upgrade_baseline = prepare_upgrade(PLATFORM)
+        cls.queue_upgrade_baseline = prepare_upgrade(PLATFORM, 'v0.0.9')
         if PLATFORM == 'ios':
             cls.photo_bytes = prepare_ios_photo()
-            options = XCUITestOptions().load_capabilities({
+        cls.start_session()
+
+    @classmethod
+    def start_session(cls, workspace=None):
+        if PLATFORM == 'ios':
+            options = XCUITestOptions().load_capabilities(preserving_capabilities({
                 'platformName': 'iOS', 'appium:automationName': 'XCUITest',
                 'appium:udid': os.environ['ZENBEEL_DEVICE'], 'appium:bundleId': 'org.zenbeel.app',
-                'appium:processArguments': {'args': ['--workspace', os.environ['ZENBEEL_MOBILE_URL']]},
+                'appium:processArguments': {'args': ['--workspace', workspace or os.environ['ZENBEEL_MOBILE_URL']]},
                 'appium:useNewWDA': True, 'appium:showXcodeLog': True, 'appium:isHeadless': True,
                 'appium:wdaLaunchTimeout': 300000, 'appium:newCommandTimeout': 180,
                 'appium:derivedDataPath': str(Path('artifacts/appium-ios-build').resolve()),
-            })
+            }))
         else:
-            options = UiAutomator2Options().load_capabilities({
+            options = UiAutomator2Options().load_capabilities(preserving_capabilities({
                 'platformName': 'Android', 'appium:automationName': 'UiAutomator2',
                 'appium:udid': os.environ['ZENBEEL_DEVICE'], 'appium:appPackage': 'org.zenbeel.app',
                 'appium:appActivity': '.MainActivity', 'appium:autoGrantPermissions': True,
                 'appium:settings': {'disableIdLocatorAutocompletion': True}, 'appium:newCommandTimeout': 180,
                 'appium:hideKeyboard': True, 'appium:uiautomator2ServerLaunchTimeout': 180000,
-            })
+            }))
         cls.driver = webdriver.Remote('http://127.0.0.1:' + os.environ.get('ZENBEEL_APPIUM_PORT', '4723'), options=options)
         cls.wait = WebDriverWait(cls.driver, 35, ignored_exceptions=(StaleElementReferenceException,))
         # Transfer completion can include the native client's 90-second resource
@@ -203,8 +212,9 @@ class NativeLibraryTests(unittest.TestCase):
         return sorted(paths)
 
     def encrypted_records(self):
-        return {str(path): path.read_bytes() if PLATFORM == 'ios' else self.device_command('cat', path, capture_output=True).stdout
-                for path in self.record_paths()}
+        records = {str(path): path.read_bytes() if PLATFORM == 'ios' else self.device_command('cat', path, capture_output=True).stdout
+                   for path in self.record_paths()}
+        return relative_records(records, self.journal_directory())
 
     def encrypted_record(self):
         records = self.encrypted_records()
@@ -330,7 +340,7 @@ class NativeLibraryTests(unittest.TestCase):
                 legacy = self.encrypted_record()
                 self.assertEqual(len(self.record_paths()), 1)
                 self.assertEqual(str(self.record_paths()[0]), str(self.journal_directory()) + '/pending.enc')
-                self.install_preview(CURRENT_PREVIEW[PLATFORM])
+                self.install_preview(self.current_preview[PLATFORM])
                 self.upload_status('Upload not confirmed')
                 self.assertEqual(self.encrypted_record(), legacy, 'Upgrade must retain the v0.0.7 ciphertext and device key')
                 self.assertEqual(len(proxy.uploads), 1, 'Upgrade recovery must not upload automatically')
@@ -351,7 +361,69 @@ class NativeLibraryTests(unittest.TestCase):
                     with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/files/' + saved[0]['id'] + '/download', timeout=5) as response:
                         self.assertEqual(response.read(), content)
         finally:
-            self.install_preview(CURRENT_PREVIEW[PLATFORM])
+            self.install_preview(self.current_preview[PLATFORM])
+
+    def test_v009_queue_survives_upgrade_and_a_new_driver_session(self):
+        report = Path(os.environ.get('ZENBEEL_UPGRADE_REPORT', f'artifacts/mobile/appium-{PLATFORM}-upgrade-v009.json'))
+        report.unlink(missing_ok=True)
+        self.assertEqual(self.encrypted_records(), {}, 'Upgrade acceptance requires an empty owned fixture')
+        marker = uuid.uuid4().hex[:10]
+        originals = [(f'Upgrade-nine-{marker}-{index}.txt', f'Retained v0.0.9 original {index}.'.encode())
+                     for index in range(2)]
+        self.install_preview(self.queue_upgrade_baseline, downgrade=True)
+        try:
+            with self.fault_workspace() as proxy:
+                for index, (name, original) in enumerate(originals):
+                    self.save_note(name, original.decode())
+                    self.upload_status('Upload not confirmed' if index == 0 else 'Queued')
+                before = self.encrypted_records()
+                self.assertEqual(len(before), 2)
+                for _, original in originals:
+                    for encrypted in before.values(): self.assertNotIn(original, encrypted)
+                self.assertEqual(len(proxy.uploads), 1, 'The second file must remain unsent')
+                self.install_preview(self.current_preview[PLATFORM])
+                self.upload_status('Upload not confirmed')
+                installed = self.encrypted_records()
+                self.assertEqual(installed, before, 'Upgrade must preserve both record identities, ciphertext and device keys')
+                self.assertEqual(len(proxy.uploads), 1, 'Installing an upgrade must not resume uploads')
+                # A new automation session used to reset app data by default.
+                # Reattach to the same fault workspace without resetting data.
+                self.driver.quit()
+                type(self).start_session(workspace=proxy.address)
+                self.upload_status('Upload not confirmed')
+                reattached = self.encrypted_records()
+                self.assertEqual(reattached, before, 'Attaching Appium must preserve both encrypted records')
+                self.assertEqual(len(proxy.uploads), 1, 'Reattaching must not resume uploads')
+                self.tap('transfers_tab'); self.tap('resume_transfers')
+                self.transfer_wait.until(lambda _: '0 pending' in self.element('transfer_count').text)
+                self.upload_status('Saved')
+                attempts = proxy.snapshot()['uploads']
+                self.assertEqual(len(attempts), 3)
+                self.assertEqual(attempts[0], attempts[1], 'Retry must retain the request ID, multipart bytes and server receipt')
+                self.assertIsNotNone(attempts[0]['receipt'])
+                self.assertNotEqual(attempts[1]['key'], attempts[2]['key'])
+                self.assertEqual(self.encrypted_records(), {})
+                downloads = {}
+                for name, original in originals:
+                    saved = [item for item in self.items(name) if item['name'] == name]
+                    self.assertEqual(len(saved), 1)
+                    with urllib.request.urlopen(os.environ['ZENBEEL_MOBILE_URL'] + '/files/' + saved[0]['id'] + '/download', timeout=5) as response:
+                        downloaded = response.read()
+                    self.assertEqual(downloaded, original)
+                    downloads[name] = downloaded
+                report.parent.mkdir(parents=True, exist_ok=True)
+                report.write_text(json.dumps({
+                    'schema_version': 1, 'platform': PLATFORM, 'outcome': 'passed',
+                    'baseline': dict(version='v0.0.9', **baseline(PLATFORM, 'v0.0.9')),
+                    'candidate': self.candidate,
+                    'records_before': record_fingerprints(before),
+                    'records_after_install': record_fingerprints(installed),
+                    'records_after_reattach': record_fingerprints(reattached),
+                    'attempts_before_resume': 1, 'attempts': attempts,
+                    'download_sha256': record_fingerprints(downloads), 'pending_records': 0,
+                }, indent=2) + '\n')
+        finally:
+            self.install_preview(self.current_preview[PLATFORM])
 
     def test_corrupt_recovery_is_visible_and_keeps_the_original_copy(self):
         name = 'Recovery-' + uuid.uuid4().hex[:10] + '.txt'

@@ -30,7 +30,7 @@ it never changes files, creates a tag, or publishes a release.
 
 ## Publication
 
-Update `VERSION`, the workspace version, `CHANGELOG.md` and `docs/releases/vA.B.C.md` in a PR. `CI` builds and verifies all target archives and container images on every PR and merge. A successful protected-main CI push triggers `Release`, which downloads artifacts from that run and validates their exact source commit before creating the annotated tag and draft release. Only a complete, verified draft is published.
+Update `VERSION`, the workspace and native application versions, `CHANGELOG.md` and `docs/releases/vA.B.C.md` in a PR. `CI` builds and verifies all target archives and container images on every PR and merge. A successful protected-main CI push triggers `Release`, which downloads artifacts from that run, signs the tested Android payload, and verifies upgrades with both mobile release artifacts. It validates source provenance and matching upgrade evidence before creating the annotated tag and draft release. Only a complete, verified draft is published.
 
 The first release is v0.0.1. Subsequent counters are allocated with `scripts/release_version.py`; never skip or reuse a published counter. The pipeline serializes publication and tolerates retries without overwriting published tags or assets. Release artifacts include complete project/dependency licenses, SHA-256 checksums and the tested source SHA. Signing/notarization is not configured in v0.0.1.
 
@@ -39,3 +39,13 @@ The first release is v0.0.1. Subsequent counters are allocated with `scripts/rel
 Starting with v0.0.2, the complete release set also requires the tested Android development APK and universal Intel/Apple Silicon iOS simulator bundle. APK provenance is embedded in `assets/SOURCE_COMMIT`; the iOS archive includes `SOURCE_COMMIT`. Mobile preview distribution and signing limits are described in [the mobile guide](mobile.md).
 
 Starting with v0.0.8, Release signs the tested Android APK using the repository-scoped preview key. It verifies the pinned certificate, every ZIP entry and source provenance before checksumming. Signing is deterministic and does not rebuild the app. PR CI uses disposable debug signing and never receives this key. See [Android signing and upgrades](android-signing.md).
+
+Starting with v0.0.10, signing produces a `release-candidate` workflow artifact.
+Separate Android and iOS jobs run the [upgrade verifier](native-upgrades.md) on
+these unchanged files using disposable native devices and real OS key stores.
+Only the signing job receives the Android key. Both jobs must pass before
+publication; the publisher also verifies each report against the candidate's
+SHA-256, version and source commit. Missing, stale or incomplete evidence blocks
+tag creation. Reports and diagnostics remain in `release-upgrade-android` and
+`release-upgrade-ios` Actions artifacts for 30 days. Main CI's required license,
+test, telemetry and deployment gates remain prerequisites for this workflow.

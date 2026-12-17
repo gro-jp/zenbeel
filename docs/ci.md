@@ -115,6 +115,15 @@ a confirmed save, discard without server deletion, workspace locking and failed
 refreshes. Persistence, recovery and cleanup actions must reach the recording OTLP
 receiver. Native key-store tests verify that recovery never replaces a missing key.
 Queue acceptance also exercises capacity, individual discard, ordered Resume and an in-place upgrade from pinned v0.0.7 binaries. Android upgrade tests re-sign the old payload with the disposable CI debug key; PR jobs never receive the release signer. Queue actions must reach OTLP.
+An additional pinned v0.0.9 baseline retains two encrypted uploads before an
+upgrade. A new Appium session must preserve both records without transmitting;
+explicit Resume must retry the first request unchanged, save each original once
+and empty the queue. Record comparisons use journal-relative identities because
+iOS can relocate its container during installation. Both drivers explicitly set
+`noReset: true` and `fullReset: false`. Each native lane retains an
+`appium-<platform>-upgrade-v009.json` report with ciphertext fingerprints,
+synthetic receipts and original-file digests. Published APK signatures are checked
+separately by the [release verification command](native-upgrades.md).
 Both Maestro and Appium select several documents through each platform's real
 system picker, then Save, Skip and Cancel remaining and verify the exact saved
 bytes. Appium additionally verifies paused edits, workspace locking and oversized
@@ -144,9 +153,11 @@ both success and failure, excluding request headers and original bodies.
 Maestro reads back each note fixture before Save. Bounded retries apply only to
 text entry; Save and transfer assertions each run once. Download mismatches
 include the received byte count and a bounded preview of the synthetic fixture.
-The iOS job has a 120-minute budget for the serial universal build, XCTest,
-four Maestro flows and Appium. Individual network deadlines and test assertions
-still apply.
+The iOS job has a 150-minute budget for the serial universal build, XCTest,
+four Maestro flows and Appium, including both released upgrade baselines and a
+second driver session. The v0.0.9 main lane took approximately 114 minutes before
+this additional coverage. Individual network deadlines and test assertions still
+apply; a larger job budget does not retry or omit failed cases.
 Appium retains diagnostics per test, including setup failures. Picker failures
 capture the screen and accessibility tree before their fixture files are removed.
 Import-progress text is read inside the bounded wait so a SwiftUI label replaced

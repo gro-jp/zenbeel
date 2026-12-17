@@ -6,6 +6,24 @@ version compatibility.
 
 ## Unreleased
 
+## v0.0.10 — 2026-12-18
+
+### Added
+
+- Native upgrade acceptance from pinned v0.0.9 binaries with two encrypted pending uploads, a fresh Appium session, explicit Resume, identical retry requests and receipts, and exact downloaded originals. The v0.0.7 journal migration test remains required.
+- A repository command for verifying published Android and iOS simulator upgrades with disposable devices and an isolated server, checksummed artifacts, source provenance, unchanged published Android signatures and retained diagnostic reports.
+- GitHub Release now tests both signed mobile artifacts before publication. The publisher rejects missing upgrade evidence or reports for different artifact bytes or source commits before creating a tag.
+- Unit regression tests for container relocation, record identity and byte changes, unsafe journal paths, destructive session options, occupied fixture ports, artifact validation and incomplete evidence.
+
+### Fixed
+
+- Native acceptance explicitly preserves app data when attaching Appium. Upgrade comparisons use journal-relative paths so iOS data-container relocation does not falsely report changed ciphertext.
+- Appium startup rejects occupied ports before building or attaching to a server; failed acceptance stops only its own server.
+
+### Scope
+
+- Application operations and encrypted queue limits are unchanged. The iOS distribution remains a simulator preview; physical-device distribution requires Apple signing.
+
 ## v0.0.9 — 2026-12-16
 
 ### Added

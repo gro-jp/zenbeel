@@ -7,6 +7,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +19,80 @@ COMMIT = 'a' * 40
 
 
 class UpgradeBaselineTests(unittest.TestCase):
+    def test_latest_baseline_is_pinned_and_legacy_baseline_remains_available(self):
+        for platform in ('android', 'ios'):
+            with self.subTest(platform=platform):
+                legacy = upgrade.baseline(platform, 'v0.0.7')
+                latest = upgrade.baseline(platform, 'v0.0.9')
+                self.assertIn('v0.0.7', legacy['filename'])
+                self.assertIn('v0.0.9', latest['filename'])
+                self.assertNotEqual(legacy['commit'], latest['commit'])
+                self.assertRegex(latest['commit'], r'^[0-9a-f]{40}$')
+                self.assertRegex(latest['digest'], r'^[0-9a-f]{64}$')
+        with patch.object(upgrade.urllib.request, 'urlopen') as download:
+            for platform, version in [('web', 'v0.0.9'), ('ios', 'latest'), ('ios', '../v0.0.9')]:
+                with self.subTest(platform=platform, version=version), self.assertRaises(ValueError):
+                    upgrade.prepare(platform, version)
+            download.assert_not_called()
+
+    def test_published_acceptance_never_resigns_an_archive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / 'artifacts/mobile-upgrade' / upgrade.baseline('android', 'v0.0.9')['filename']
+            archive.parent.mkdir(parents=True); archive.write_bytes(b'verified published fixture')
+            with patch.object(upgrade, 'ROOT', root), patch.object(upgrade, 'verify_baseline') as verify, \
+                    patch.object(upgrade, 'verify_published_certificate') as certificate, patch.object(upgrade, 'run') as command:
+                self.assertEqual(upgrade.prepare('android', 'v0.0.9', published=True), archive)
+                verify.assert_called_once()
+                certificate.assert_called_once_with(archive)
+                command.assert_not_called()
+            with patch.object(upgrade.urllib.request, 'urlopen') as download:
+                with self.assertRaises(ValueError): upgrade.prepare('android', 'v0.0.7', published=True)
+                download.assert_not_called()
+
+    def test_upgrade_sessions_explicitly_preserve_app_data(self):
+        for platform in ('iOS', 'Android'):
+            original = {'platformName': platform, 'appium:udid': 'owned-device'}
+            result = upgrade.preserving_capabilities(original)
+            self.assertIs(result['appium:noReset'], True)
+            self.assertIs(result['appium:fullReset'], False)
+            self.assertEqual(result['appium:udid'], original['appium:udid'])
+            self.assertNotIn('appium:noReset', original)
+        for destructive in [{'appium:noReset': False}, {'appium:fullReset': True},
+                            {'appium:noReset': 'true'}, {'appium:fullReset': 'false'}]:
+            with self.subTest(capabilities=destructive), self.assertRaises(ValueError):
+                upgrade.preserving_capabilities(destructive)
+
+    def test_container_relocation_keeps_record_identity_and_bytes(self):
+        old = '/old-container/Library/Application Support/pending-upload-v1'
+        new = '/new-container/Library/Application Support/pending-upload-v1'
+        expected = {'queue-first/pending.enc': b'encrypted first', 'queue-second/pending.enc': b'encrypted second'}
+        before = upgrade.relative_records({old + '/' + key: value for key, value in expected.items()}, old)
+        after = upgrade.relative_records({new + '/' + key: value for key, value in expected.items()}, new)
+        self.assertEqual(before, expected)
+        self.assertEqual(after, before)
+        self.assertNotEqual(before, upgrade.relative_records({new + '/queue-first/pending.enc': b'changed'}, new))
+        self.assertNotEqual(before, upgrade.relative_records({new + '/queue-renamed/pending.enc': b'encrypted first',
+                                                               new + '/queue-second/pending.enc': b'encrypted second'}, new))
+        self.assertEqual(upgrade.relative_records({'no_backup/pending-upload-v1/pending.enc': b'legacy'},
+                                                   'no_backup/pending-upload-v1'), {'pending.enc': b'legacy'})
+
+    def test_record_comparison_rejects_outside_paths_traversal_and_duplicate_identities(self):
+        root = '/container/journal'
+        for records in [{'/container/other/pending.enc': b'x'},
+                        {root + '/queue/../pending.enc': b'x'},
+                        {root + '/pending.enc': b'x', root + '/./pending.enc': b'y'},
+                        {root: b'x'}]:
+            with self.subTest(records=records), self.assertRaises(ValueError):
+                upgrade.relative_records(records, root)
+        with self.assertRaises(ValueError): upgrade.relative_records({}, '/container/../journal')
+
+    def test_upgrade_evidence_contains_fingerprints_without_ciphertext_or_container_paths(self):
+        records = {'queue-one/pending.enc': b'sensitive encrypted bytes'}
+        evidence = upgrade.record_fingerprints(records)
+        self.assertEqual(evidence, {'queue-one/pending.enc': hashlib.sha256(records['queue-one/pending.enc']).hexdigest()})
+        self.assertNotIn('sensitive', str(evidence))
+
     def test_only_the_ios_installation_busy_error_can_delay_launch(self):
         busy = ('Error Domain=FBSOpenApplicationServiceErrorDomain Code=1 "Open failed." '
                 'UserInfo={NSUnderlyingError={Error Domain=FBSOpenApplicationErrorDomain Code=6 '
@@ -95,6 +170,17 @@ class UpgradeBaselineTests(unittest.TestCase):
                 if extra or commit != COMMIT:
                     with self.assertRaises(ValueError): upgrade.verify_baseline(path, 'ios', digest, COMMIT)
                 else: upgrade.verify_baseline(path, 'ios', digest, COMMIT)
+
+    def test_ios_archive_prefix_must_match_the_selected_release(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'baseline.tar.gz'
+            with tarfile.open(path, 'w:gz') as archive:
+                for name, data in [('SOURCE_COMMIT', (COMMIT + '\n').encode()), ('Zenbeel.app/Zenbeel', b'binary')]:
+                    member = tarfile.TarInfo('zenbeel-v0.0.9-ios-simulator/' + name); member.size = len(data)
+                    archive.addfile(member, io.BytesIO(data))
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            upgrade.verify_baseline(path, 'ios', digest, COMMIT, 'v0.0.9')
+            with self.assertRaises(ValueError): upgrade.verify_baseline(path, 'ios', digest, COMMIT, 'v0.0.7')
 
 
 if __name__ == '__main__': unittest.main()
