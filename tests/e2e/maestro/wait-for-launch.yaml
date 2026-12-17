@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+appId: org.zenbeel.app
+---
+# A fresh iOS launch can finish before its accessibility snapshot is ready.
+# Keep startup bounded; uploads and all subsequent control assertions run once.
+- extendedWaitUntil:
+    visible:
+      id: settings_tab
+      enabled: true
+    timeout: 120000

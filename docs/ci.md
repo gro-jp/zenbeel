@@ -120,9 +120,11 @@ system picker, then Save, Skip and Cancel remaining and verify the exact saved
 bytes. Appium additionally verifies paused edits, workspace locking and oversized
 source retry. Fixture files live only in the selected disposable device's local
 provider. All import actions must reach OTLP; missing events fail the native lane.
-Maestro explicitly waits up to 30 seconds before actions that require an enabled
-control, including after launch, connection and recovery. Appium uses its
-35-second UI wait. Visible status text alone does not
+All four Maestro flows share a 120-second initial launch wait for the enabled
+workspace tab. A hosted iOS startup query exceeded the former 30-second deadline
+and returned after 50 seconds; its failure snapshot already contained the enabled
+tab. Subsequent actions wait up to 30 seconds for their required enabled control,
+including after connection and recovery. Appium uses its 35-second UI wait. Visible status text alone does not
 mean the following action is enabled. The first iOS system-picker presentation
 has a 300-second readiness deadline: hosted simulator logs recorded Apple's
 document service starting 154 seconds after the tap. Its enabled Cancel button

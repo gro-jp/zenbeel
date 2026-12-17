@@ -14,11 +14,7 @@ appId: org.zenbeel.app
       - stopApp:
           appId: com.apple.DocumentsApp
 - launchApp
-- extendedWaitUntil:
-    visible:
-      id: settings_tab
-      enabled: true
-    timeout: 30000
+- runFlow: wait-for-launch.yaml
 - waitForAnimationToEnd
 - tapOn:
     id: settings_tab
