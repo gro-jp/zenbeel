@@ -167,6 +167,10 @@ session, then uses its prebuilt runner. Cold compilation has exhausted the
 600-second session request window on hosted simulators. The separate build has
 a 20-minute deadline and requires both the runner and test metadata; build errors
 and missing products fail acceptance. Its build log is retained with native results.
+Android automation APK installation has a 180-second bound, matching preview APK
+installation. A fresh-emulator release check exhausted the driver's default
+20-second installation deadline before any test could start. Driver launch retains
+its separate 180-second bound; a failed installation still fails the lane.
 After an in-place iOS installation, activation waits within the existing UI
 deadline for SpringBoard's explicit installing/uninstalling or preflight Busy
 response for `org.zenbeel.app`. Other launch failures still fail immediately.

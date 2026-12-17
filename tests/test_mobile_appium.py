@@ -54,7 +54,8 @@ class AppiumStartupTests(unittest.TestCase):
             command = appium.appium_command(self.root, self.env)
         run.assert_not_called()
         self.assertEqual(command[command.index('--use-drivers') + 1], 'uiautomator2')
-        self.assertNotIn('--default-capabilities', command)
+        defaults = json.loads(command[command.index('--default-capabilities') + 1])
+        self.assertEqual(defaults, {'appium:uiautomator2ServerInstallTimeout': 180000})
 
     def test_missing_installed_wda_project_fails_before_startup(self):
         self.project.rmdir()

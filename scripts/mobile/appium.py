@@ -33,6 +33,10 @@ def appium_command(root, env):
             raise RuntimeError('WebDriverAgent build products are incomplete')
         command.extend(['--default-capabilities', json.dumps({'appium:usePrebuiltWDA': True, 'appium:derivedDataPath': str(derived)})])
         print('WebDriverAgent build complete; Appium will launch the built runner without rebuilding.', flush=True)
+    else:
+        # A fresh emulator can still be compiling packages after boot_completed.
+        # Use the same bound as preview installation for the automation APKs.
+        command.extend(['--default-capabilities', json.dumps({'appium:uiautomator2ServerInstallTimeout': 180000})])
     return command
 
 
