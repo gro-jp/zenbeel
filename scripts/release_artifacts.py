@@ -5,8 +5,17 @@ import argparse
 import hashlib
 from pathlib import Path
 import re
+from mobile.upgrade_evidence import read_report
 
 TARGETS = ['x86_64-apple-darwin', 'aarch64-apple-darwin', 'x86_64-unknown-linux-musl', 'aarch64-unknown-linux-musl']
+
+def verify_upgrade_reports(root, version, commit, evidence):
+    if not re.fullmatch('[0-9a-f]{40}', commit): raise ValueError('Invalid candidate source commit')
+    for platform, suffix in [('android', 'android-debug.apk'), ('ios', 'ios-simulator.tar.gz')]:
+        with (root / f'zenbeel-{version}-{suffix}').open('rb') as stream:
+            digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        candidate = {'version': version, 'commit': commit, 'sha256': digest, 'kind': 'release'}
+        read_report(evidence / f'release-upgrade-{platform}' / 'report.json', platform, candidate)
 
 def validate_names(names, version):
     if not re.fullmatch(r'v(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)', version): raise ValueError('Invalid counter')

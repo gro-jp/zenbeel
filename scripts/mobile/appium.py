@@ -4,6 +4,7 @@
 import json
 import os
 from pathlib import Path
+import socket
 import subprocess
 import sys
 import time
@@ -32,17 +33,23 @@ def appium_command(root, env):
             raise RuntimeError('WebDriverAgent build products are incomplete')
         command.extend(['--default-capabilities', json.dumps({'appium:usePrebuiltWDA': True, 'appium:derivedDataPath': str(derived)})])
         print('WebDriverAgent build complete; Appium will launch the built runner without rebuilding.', flush=True)
+    else:
+        # A fresh emulator can still be compiling packages after boot_completed.
+        # Use the same bound as preview installation for the automation APKs.
+        command.extend(['--default-capabilities', json.dumps({'appium:uiautomator2ServerInstallTimeout': 180000})])
     return command
 
 
-def main():
-    root = Path(__file__).resolve().parents[2]
+def run_suite(root, env, suite):
     diagnostics = root / 'artifacts/mobile'
     diagnostics.mkdir(parents=True, exist_ok=True)
-    port = os.environ.get('ZENBEEL_APPIUM_PORT', '4723')
-    command = appium_command(root, os.environ)
-    with (diagnostics / ('appium-' + os.environ['ZENBEEL_MOBILE_PLATFORM'] + '.log')).open('w') as log:
-        server = subprocess.Popen(command, stdout=log, stderr=log)
+    port = env.get('ZENBEEL_APPIUM_PORT', '4723')
+    with socket.socket() as probe: probe.bind(('127.0.0.1', int(port)))
+    command = appium_command(root, env)
+    # Never attach tests to an Appium server owned by another local session.
+    with socket.socket() as probe: probe.bind(('127.0.0.1', int(port)))
+    with (diagnostics / ('appium-' + env['ZENBEEL_MOBILE_PLATFORM'] + '.log')).open('w') as log:
+        server = subprocess.Popen(command, env=env, stdout=log, stderr=log)
         try:
             for _ in range(120):
                 if server.poll() is not None: raise RuntimeError('Appium exited during startup')
@@ -51,11 +58,16 @@ def main():
                         if response.status == 200: break
                 except OSError: time.sleep(.5)
             else: raise RuntimeError('Appium did not become ready')
-            subprocess.run([sys.executable, str(root / 'tests/e2e/appium/library.py'), *sys.argv[1:]], check=True)
+            subprocess.run(suite, env=env, cwd=root, check=True)
         finally:
             server.terminate()
             try: server.wait(timeout=30)
             except subprocess.TimeoutExpired: server.kill(); server.wait()
+
+
+def main():
+    root = Path(__file__).resolve().parents[2]
+    run_suite(root, os.environ, [sys.executable, str(root / 'tests/e2e/appium/library.py'), *sys.argv[1:]])
 
 
 if __name__ == '__main__': main()

@@ -10,13 +10,17 @@ permissions:
 concurrency:
   group: publish-release
   cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
 jobs:
-  publish:
+  prepare:
+    name: Sign the tested release candidate
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,6 +48,142 @@ jobs:
           version="v$(cat VERSION)"
           apk="artifacts/publish/zenbeel-$version-android-debug.apk"
           python3 scripts/mobile/signing.py sign --source "$apk" --output "$apk" --commit "$TESTED_COMMIT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-candidate
+          path: artifacts/publish/*
+          if-no-files-found: error
+          retention-days: 14
+
+  native-upgrade:
+    name: Release upgrade / ${{ matrix.platform }}
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            os: ubuntu-24.04
+            suffix: android-debug.apk
+          - platform: ios
+            os: macos-15-intel
+            suffix: ios-simulator.tar.gz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: bash scripts/ci/setup_rust.sh
+      - uses: actions/cache/restore@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-release-upgrade
+          restore-keys: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
+      - uses: actions/cache/restore@3edfce9056124e459a23f683a21433670d47daca
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ${{ runner.temp }}/zenbeel-mobile-tools
+          key: mobile-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/mobile/tools.py', 'apps/android/**/*.gradle.kts', 'apps/android/**/gradle.lockfile') }}
+          restore-keys: mobile-${{ runner.os }}-${{ runner.arch }}-
+      - uses: actions/cache/restore@3edfce9056124e459a23f683a21433670d47daca
+        if: matrix.platform == 'ios'
+        with:
+          path: ${{ runner.temp }}/zenbeel-mobile-postgres
+          key: postgres-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/mobile/postgres.py') }}
+      - name: Prepare Android tooling
+        if: matrix.platform == 'android'
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'
+      - name: Prepare iOS and PostgreSQL tooling
+        if: matrix.platform == 'ios'
+        run: |
+          echo "DEVELOPER_DIR=/Applications/Xcode_26.1.app/Contents/Developer" >> "$GITHUB_ENV"
+          python3 scripts/mobile/postgres.py --root "$RUNNER_TEMP/zenbeel-mobile-postgres"
+      - name: Prepare pinned native acceptance tools
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r tests/e2e/appium/requirements.txt
+          python3 scripts/mobile/tools.py "${{ matrix.platform }}" --root "$RUNNER_TEMP/zenbeel-mobile-tools"
+      - name: Prepare the selected iOS runtime cache
+        if: matrix.platform == 'ios'
+        timeout-minutes: 10
+        run: xcrun simctl runtime dyld_shared_cache update com.apple.CoreSimulator.SimRuntime.iOS-18-5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-candidate
+          path: artifacts/publish
+      - name: Verify retained uploads with the release artifact
+        env:
+          TESTED_COMMIT: ${{ github.event.workflow_run.head_sha }}
+          NATIVE_PLATFORM: ${{ matrix.platform }}
+          NATIVE_SUFFIX: ${{ matrix.suffix }}
+        run: |
+          if [[ "$NATIVE_PLATFORM" == ios ]]; then
+            source "$RUNNER_TEMP/zenbeel-mobile-tools/ios.env"
+          else
+            source "$RUNNER_TEMP/zenbeel-mobile-tools/android.env"
+          fi
+          version="v$(cat VERSION)"
+          candidate="artifacts/publish/zenbeel-$version-$NATIVE_SUFFIX"
+          digest="$(python3 -c 'import hashlib,sys; print(hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest())' "$candidate")"
+          .venv/bin/python scripts/mobile/verify_published_upgrade.py \
+            --platform "$NATIVE_PLATFORM" --candidate "$candidate" \
+            --sha256 "$digest" --commit "$TESTED_COMMIT" \
+            --state "$RUNNER_TEMP/zenbeel-release-upgrade"
+      - name: Retain native upgrade evidence and diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-upgrade-${{ matrix.platform }}
+          path: |
+            ${{ runner.temp }}/zenbeel-release-upgrade/report.json
+            ${{ runner.temp }}/zenbeel-release-upgrade/diagnostics/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Stop owned upgrade fixtures
+        if: always()
+        run: |
+          python3 scripts/mobile/device.py stop --state "$RUNNER_TEMP/zenbeel-release-upgrade/device"
+          python3 scripts/mobile/backend.py stop --state "$RUNNER_TEMP/zenbeel-release-upgrade/backend"
+
+  publish:
+    name: Publish verified artifacts
+    needs: [prepare, native-upgrade]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-candidate
+          path: artifacts/publish
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: release-upgrade-*
+          path: artifacts/upgrade-evidence
       - name: Validate provenance and publish the next counter
         env:
           GH_TOKEN: ${{ github.token }}

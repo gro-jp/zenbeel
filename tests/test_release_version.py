@@ -2,11 +2,27 @@
 """Check the release counter's boundaries and rejection rules."""
 
 import unittest
+from pathlib import Path
+import re
 
 from scripts.release_version import next_version, parse_version
 
 
 class ReleaseVersionTests(unittest.TestCase):
+    def test_installer_and_ios_versions_match_the_release_counter(self):
+        root = Path(__file__).resolve().parents[1]
+        version = (root / 'VERSION').read_text().strip()
+        major, minor, patch = parse_version('v' + version)
+        counter = str(major * 10000 + minor * 100 + patch)
+        installer = re.findall(r"os\.environ\.get\('ZENBEEL_VERSION', '(v[0-9.]+)'\)", (root / 'install.sh').read_text())
+        self.assertEqual(installer, ['v' + version], 'The standalone installer must default to this release')
+        generator = (root / 'apps/ios/project.yml').read_text()
+        self.assertEqual(re.findall(r'MARKETING_VERSION: (\S+)', generator), [version])
+        self.assertEqual(re.findall(r'CURRENT_PROJECT_VERSION: (\S+)', generator), [counter])
+        project = (root / 'apps/ios/Zenbeel.xcodeproj/project.pbxproj').read_text()
+        self.assertEqual(set(re.findall(r'MARKETING_VERSION = (\S+);', project)), {version})
+        self.assertEqual(set(re.findall(r'CURRENT_PROJECT_VERSION = (\S+);', project)), {counter})
+
     def test_first_release(self):
         self.assertEqual(next_version([]), "v0.0.1")
 

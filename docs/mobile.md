@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
 # Native mobile preview
 
-Zenbeel includes Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. The v0.0.9 previews add [multi-file imports](batch-import.md) with sequential review, backed by the bounded [transfer queue](upload-queue.md) and encrypted recovery, alongside upload review, Android scan editing and explicit Retry using the [server upload contract](upload-retries.md). Both apps talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
+Zenbeel includes Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. The v0.0.10 previews add repeatable [upgrade verification](native-upgrades.md). Both apps support [multi-file imports](batch-import.md) with sequential review, backed by the bounded [transfer queue](upload-queue.md) and encrypted recovery, alongside upload review, Android scan editing and explicit Retry using the [server upload contract](upload-retries.md). Both apps talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
 
 ## Available operations
 
@@ -25,10 +25,10 @@ Android scans stay in memory. Tap a thumbnail to review it, rotate it clockwise 
 
 ## Run Android
 
-Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.9-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
+Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.10-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
 
 ```sh
-adb install -r zenbeel-v0.0.9-android-debug.apk
+adb install -r zenbeel-v0.0.10-android-debug.apk
 adb reverse tcp:7140 tcp:7140
 adb shell am start -n org.zenbeel.app/.MainActivity
 ```
@@ -39,10 +39,10 @@ The v0.0.7 and earlier APKs used disposable CI keys. Android may reject their fi
 
 ## Run iOS
 
-The release contains `zenbeel-v0.0.9-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
+The release contains `zenbeel-v0.0.10-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
 
 ```sh
-xcrun simctl install booted zenbeel-v0.0.9-ios-simulator/Zenbeel.app
+xcrun simctl install booted zenbeel-v0.0.10-ios-simulator/Zenbeel.app
 xcrun simctl launch booted org.zenbeel.app --workspace http://127.0.0.1:7140
 ```
 
@@ -85,6 +85,12 @@ The native clients propagate `traceparent` and `rum.sessionId`. The acceptance g
 Maestro and Appium exercise multi-file selection through the real Android and iOS document pickers, checking Save, Skip, Cancel remaining and exact downloaded originals. Appium also checks paused edits, workspace locking and oversized-source retry. Existing Appium coverage exercises the single-file Android picker and iOS Photos picker, proving Cancel and invalid metadata send no file, then checking the chosen filename, folder and exact downloaded bytes. Android Maestro and Appium exercise scanner editing and final confirmation. Native PDF tests render the actual output and check pixel colors, page order and rotations. VisionKit's physical camera is outside simulator coverage.
 
 Both Maestro and Appium exercise a test-only HTTP proxy that allows the real server to save an upload, then withholds its successful response. Both harnesses terminate and reopen the app before Retry. Acceptance verifies an explicit Retry sends the identical request ID and multipart bytes, returns the same receipt and leaves exactly one downloadable file. Appium also checks corrupted-record recovery, unwritable storage before transmission, cleanup failure after a confirmed save, workspace locking, discard without server deletion, and a failed library refresh after success. Both harnesses also verify ordered multi-file Resume after restart. Appium fills the queue, checks capacity, cancels and confirms individual discard, stops Resume on a lost response, and upgrades pinned v0.0.7 binaries in place with a pending encrypted request. No fault-injection endpoint is included in the application.
+
+Appium also upgrades two pending v0.0.9 records in place and reattaches a fresh
+driver session before explicit Resume. Checks compare journal-relative identities
+and exact ciphertext, then verify unchanged retry bytes and receipts, two original
+downloads and an empty queue. [Published upgrade verification](native-upgrades.md)
+runs the same scenario on disposable devices without re-signing the release APKs.
 
 To reproduce a device lane locally, build the Rust server and native app first, create a Python virtual environment, and run the following. Choose `ios` or `android`, and use a temporary directory outside the repository for automation tools:
 

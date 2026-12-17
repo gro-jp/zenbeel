@@ -3,9 +3,10 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import socket
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 spec = importlib.util.spec_from_file_location('mobile_appium', Path(__file__).resolve().parents[1] / 'scripts/mobile/appium.py')
 appium = importlib.util.module_from_spec(spec)
@@ -53,7 +54,8 @@ class AppiumStartupTests(unittest.TestCase):
             command = appium.appium_command(self.root, self.env)
         run.assert_not_called()
         self.assertEqual(command[command.index('--use-drivers') + 1], 'uiautomator2')
-        self.assertNotIn('--default-capabilities', command)
+        defaults = json.loads(command[command.index('--default-capabilities') + 1])
+        self.assertEqual(defaults, {'appium:uiautomator2ServerInstallTimeout': 180000})
 
     def test_missing_installed_wda_project_fails_before_startup(self):
         self.project.rmdir()
@@ -81,6 +83,32 @@ class AppiumStartupTests(unittest.TestCase):
                 with patch.object(appium.subprocess, 'run'):
                     with self.assertRaisesRegex(RuntimeError, 'build products'):
                         appium.appium_command(self.root, self.env)
+
+    def test_occupied_appium_port_fails_before_building_or_starting_another_server(self):
+        with socket.socket() as occupied:
+            occupied.bind(('127.0.0.1', 0))
+            self.env['ZENBEEL_APPIUM_PORT'] = str(occupied.getsockname()[1])
+            with patch.object(appium, 'appium_command') as command, patch.object(appium.subprocess, 'Popen') as start:
+                with self.assertRaises(OSError): appium.run_suite(self.root, self.env, ['test-command'])
+                command.assert_not_called()
+                start.assert_not_called()
+
+    def test_failed_acceptance_stops_its_server_and_propagates_failure(self):
+        with socket.socket() as available:
+            available.bind(('127.0.0.1', 0))
+            self.env['ZENBEEL_APPIUM_PORT'] = str(available.getsockname()[1])
+        server = MagicMock(); server.poll.return_value = None
+        response = MagicMock(); response.__enter__.return_value.status = 200
+        failure = subprocess.CalledProcessError(1, ['failing-test'])
+        with patch.object(appium, 'appium_command', return_value=['owned-appium']), \
+                patch.object(appium.subprocess, 'Popen', return_value=server) as start, \
+                patch.object(appium.urllib.request, 'urlopen', return_value=response), \
+                patch.object(appium.subprocess, 'run', side_effect=failure):
+            with self.assertRaises(subprocess.CalledProcessError):
+                appium.run_suite(self.root, self.env, ['failing-test'])
+        self.assertEqual(start.call_args.kwargs['env'], self.env)
+        server.terminate.assert_called_once()
+        server.wait.assert_called_once_with(timeout=30)
 
 
 if __name__ == '__main__': unittest.main()

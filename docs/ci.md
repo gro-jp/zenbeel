@@ -49,6 +49,13 @@ automatically deleted after merge. There is no direct-push release bot bypass.
 
 Android compile/lint warnings are errors. Dependency version freshness is handled through weekly Dependabot PRs instead of a remote latest-version lookup during lint; committed lockfiles and the runtime license gate remain required.
 
+Android SDK provisioning retries only the SDK manager's recognized corrupt ZIP
+download error, at most three times within the original 15-minute install budget.
+Each attempt retains its output. Other errors fail immediately, and exhaustion
+still fails the lane before any emulator tests run. This handles the
+[reported intermittent archive failure](https://github.com/ReactiveCircus/android-emulator-runner/issues/496)
+without retrying application tests or deleting shared SDK state.
+
 The Rust quality lane runs the mandatory dependency license gate, formatting, warning-free Clippy and generated design-token checks. Unit/integration tests are written before implementation; acceptance tests exercise real browsers, services and encrypted files. No line-coverage percentage is claimed.
 
 ## Test lane contract
@@ -115,6 +122,15 @@ a confirmed save, discard without server deletion, workspace locking and failed
 refreshes. Persistence, recovery and cleanup actions must reach the recording OTLP
 receiver. Native key-store tests verify that recovery never replaces a missing key.
 Queue acceptance also exercises capacity, individual discard, ordered Resume and an in-place upgrade from pinned v0.0.7 binaries. Android upgrade tests re-sign the old payload with the disposable CI debug key; PR jobs never receive the release signer. Queue actions must reach OTLP.
+An additional pinned v0.0.9 baseline retains two encrypted uploads before an
+upgrade. A new Appium session must preserve both records without transmitting;
+explicit Resume must retry the first request unchanged, save each original once
+and empty the queue. Record comparisons use journal-relative identities because
+iOS can relocate its container during installation. Both drivers explicitly set
+`noReset: true` and `fullReset: false`. Each native lane retains an
+`appium-<platform>-upgrade-v009.json` report with ciphertext fingerprints,
+synthetic receipts and original-file digests. Published APK signatures are checked
+separately by the [release verification command](native-upgrades.md).
 Both Maestro and Appium select several documents through each platform's real
 system picker, then Save, Skip and Cancel remaining and verify the exact saved
 bytes. Appium additionally verifies paused edits, workspace locking and oversized
@@ -144,9 +160,11 @@ both success and failure, excluding request headers and original bodies.
 Maestro reads back each note fixture before Save. Bounded retries apply only to
 text entry; Save and transfer assertions each run once. Download mismatches
 include the received byte count and a bounded preview of the synthetic fixture.
-The iOS job has a 120-minute budget for the serial universal build, XCTest,
-four Maestro flows and Appium. Individual network deadlines and test assertions
-still apply.
+The iOS job has a 150-minute budget for the serial universal build, XCTest,
+four Maestro flows and Appium, including both released upgrade baselines and a
+second driver session. The v0.0.9 main lane took approximately 114 minutes before
+this additional coverage. Individual network deadlines and test assertions still
+apply; a larger job budget does not retry or omit failed cases.
 Appium retains diagnostics per test, including setup failures. Picker failures
 capture the screen and accessibility tree before their fixture files are removed.
 Import-progress text is read inside the bounded wait so a SwiftUI label replaced
@@ -156,6 +174,10 @@ session, then uses its prebuilt runner. Cold compilation has exhausted the
 600-second session request window on hosted simulators. The separate build has
 a 20-minute deadline and requires both the runner and test metadata; build errors
 and missing products fail acceptance. Its build log is retained with native results.
+Android automation APK installation has a 180-second bound, matching preview APK
+installation. A fresh-emulator release check exhausted the driver's default
+20-second installation deadline before any test could start. Driver launch retains
+its separate 180-second bound; a failed installation still fails the lane.
 After an in-place iOS installation, activation waits within the existing UI
 deadline for SpringBoard's explicit installing/uninstalling or preflight Busy
 response for `org.zenbeel.app`. Other launch failures still fail immediately.
