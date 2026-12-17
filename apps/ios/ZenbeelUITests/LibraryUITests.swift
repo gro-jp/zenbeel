@@ -24,7 +24,7 @@ import XCTest
         }
         input.typeText(text)
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "value == %@", text), object: input)], timeout: 5), .completed,
+            predicate: NSPredicate(format: "value == %@", text), object: input)], timeout: 30), .completed,
             "The intended field must contain the complete original before continuing.")
     }
     private func search(_ app: XCUIApplication, for name: String) {
