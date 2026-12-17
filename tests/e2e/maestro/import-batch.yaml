@@ -79,7 +79,8 @@ appId: org.zenbeel.app
       - extendedWaitUntil:
           visible:
             text: '^Browse$'
-          timeout: 30000
+            enabled: true
+          timeout: 300000
       # The sheet changes its tab coordinates while it is being presented.
       - waitForAnimationToEnd
       # The picker can restore local storage directly after an earlier import.

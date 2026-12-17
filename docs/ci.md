@@ -125,10 +125,12 @@ workspace tab. A hosted iOS startup query exceeded the former 30-second deadline
 and returned after 50 seconds; its failure snapshot already contained the enabled
 tab. Subsequent actions wait up to 30 seconds for their required enabled control,
 including after connection and recovery. Appium uses its 35-second UI wait. Visible status text alone does not
-mean the following action is enabled. The first iOS system-picker presentation
-has a 300-second readiness deadline: hosted simulator logs recorded Apple's
-document service starting 154 seconds after the tap. Its enabled Cancel button
-must appear within that deadline; a blank picker still fails the lane.
+mean the following action is enabled. Each iOS system-picker presentation has a
+300-second readiness deadline: hosted simulator logs recorded Apple's document
+service starting 154 seconds after the first tap, and a later local presentation's
+first query returned after 54 seconds with Browse enabled. The library flow
+requires the enabled Cancel button; import requires enabled Browse before
+navigation. A blank picker still fails the lane.
 Transfer completion waits allow up to
 120 seconds for the native 90-second resource timeout, telemetry and rendering.
 The fault proxy preserves request/response timings and synthetic receipts on
