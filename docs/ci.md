@@ -137,6 +137,8 @@ four Maestro flows and Appium. Individual network deadlines and test assertions
 still apply.
 Appium retains diagnostics per test, including setup failures. Picker failures
 capture the screen and accessibility tree before their fixture files are removed.
+Import-progress text is read inside the bounded wait so a SwiftUI label replaced
+after source loading is looked up again before its expected value is asserted.
 The iOS Appium entrypoint builds the installed WebDriverAgent before creating a
 session, then uses its prebuilt runner. Cold compilation has exhausted the
 600-second session request window on hosted simulators. The separate build has

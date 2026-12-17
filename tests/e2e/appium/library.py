@@ -578,7 +578,9 @@ class NativeLibraryTests(unittest.TestCase):
             names = list(fixture.files)
             self.driver.activate_app('org.zenbeel.app')
             self.select_documents(fixture)
-            self.assertIn('1 of 3', self.element('import_progress').text)
+            # Source loading can replace SwiftUI's progress label after lookup.
+            # Read within the wait so stale-element handling also covers text.
+            self.wait.until(lambda _: '1 of 3' in self.element('import_progress').text)
             original_name = self.element('review_name').get_attribute('value') if PLATFORM == 'ios' else self.element('review_name').text
             self.assertIn(original_name, fixture.files)
             self.assertFalse(self.items(marker + '-1'))
@@ -590,7 +592,7 @@ class NativeLibraryTests(unittest.TestCase):
             self.tap('settings_tab')
             self.assertFalse(self.element('connect_workspace').is_enabled(), 'Unreviewed selections must bind the workspace')
             self.tap('continue_import')
-            self.assertIn('1 of 3', self.element('import_progress').text)
+            self.wait.until(lambda _: '1 of 3' in self.element('import_progress').text)
             self.assertEqual(self.element('review_name').get_attribute('value') if PLATFORM == 'ios' else self.element('review_name').text, renamed)
             self.assertEqual(self.element('review_destination_name').text, folder_name)
             self.tap('save_upload_review')
@@ -619,7 +621,7 @@ class NativeLibraryTests(unittest.TestCase):
             fixture.replace(name, b'x' * (25 * 1024 * 1024 + 1))
             self.driver.activate_app('org.zenbeel.app')
             self.select_documents(fixture)
-            self.assertIn('1 of 1', self.element('import_progress').text)
+            self.wait.until(lambda _: '1 of 1' in self.element('import_progress').text)
             self.assertIn('25', self.element('review_error').text)
             self.tap('retry_import_read')
             self.assertIn('25', self.element('review_error').text)
