@@ -16,6 +16,10 @@ version compatibility.
 - Test-first decoding, API, privacy and client contracts; real native integration and reader flows in XCTest/Compose, Maestro, Appium and all three Playwright engines.
 - Required preview actions and native-to-server trace correlation with matching route, parent and session.
 
+### Fixed
+
+- Android review and confirmed upload requests share one immutable original, reducing peak memory for two 25 MiB imports while preserving encrypted queue records and retry bytes.
+
 ### Scope
 
 - No database schema or encrypted upload-journal change. Preview content stays in memory; encrypted originals, metadata and upload receipts remain unchanged.
