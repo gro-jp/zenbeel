@@ -10,7 +10,7 @@ repository.workspace = true
 anyhow.workspace = true
 http.workspace = true
 tracing.workspace = true
-opentelemetry = "0.32"
+opentelemetry = "0.33"
 opentelemetry_sdk = { version = "0.32.1", features = ["trace", "metrics", "logs"] }
 opentelemetry-otlp = { version = "0.32", default-features = false, features = ["http-proto", "reqwest-blocking-client", "reqwest-rustls", "trace", "metrics", "logs"] }
 opentelemetry-appender-tracing = "0.32"
