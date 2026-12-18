@@ -40,13 +40,17 @@ class AppiumLifecycleTests(unittest.TestCase):
     def server_environment(self, root, port):
         fake = root/'appium'
         fake.write_text(f'#!{sys.executable}\n' + (
-            "import http.server,os,pathlib\n"
+            "import http.server,os,pathlib,socket,socketserver\n"
+            "def no_reverse_dns(*args):raise AssertionError('Loopback fixture must not depend on reverse DNS')\n"
+            "socket.getfqdn=no_reverse_dns\n"
             "pathlib.Path(os.environ['SERVER_PID']).write_text(str(os.getpid()))\n"
             "class Handler(http.server.BaseHTTPRequestHandler):\n"
             " def do_GET(self):\n"
             "  self.send_response(200);self.end_headers();self.wfile.write(b'{}')\n"
             " def log_message(self,*args):pass\n"
-            "http.server.HTTPServer(('127.0.0.1',int(os.environ['ZENBEEL_APPIUM_PORT'])),Handler).serve_forever()\n"))
+            # HTTPServer.server_bind performs reverse DNS even for 127.0.0.1.
+            # These lifecycle fixtures need an HTTP response, not host discovery.
+            "socketserver.TCPServer(('127.0.0.1',int(os.environ['ZENBEEL_APPIUM_PORT'])),Handler).serve_forever()\n"))
         fake.chmod(0o700)
         return dict(os.environ, ZENBEEL_MOBILE_PLATFORM='android', ZENBEEL_APPIUM=str(fake),
                     ZENBEEL_APPIUM_PORT=str(port), SERVER_PID=str(root/'server.pid'))
@@ -62,29 +66,31 @@ class AppiumLifecycleTests(unittest.TestCase):
                                f"sys.path.insert(0,{str(MOBILE)!r})\nimport appium\n"
                                f"appium.run_suite(Path({str(root)!r}),os.environ,[sys.executable,'-c',{suite!r}],grace=.1)\n")
             env = self.server_environment(root, port)
-            process = subprocess.Popen([sys.executable,str(wrapper)],env=env,stdout=subprocess.DEVNULL,
-                                       stderr=subprocess.DEVNULL,start_new_session=True)
-            try:
-                deadline=time.monotonic()+15
-                while not ((root/'server.pid').exists() and (root/'suite.pid').exists()):
-                    if time.monotonic()>=deadline:self.fail('Owned cancellation fixture did not start')
-                    time.sleep(.02)
-                process.send_signal(signal.SIGTERM)
-                self.assertEqual(process.wait(timeout=5),143)
-                report=json.loads((root/'artifacts/mobile/appium-android-suite.phase.json').read_text())
-                self.assertEqual(report['status'],'cancelled')
-                self.assertTrue(report['cleanup_complete'], report)
-                record=json.loads((root/'artifacts/mobile/appium-android-server-cleanup.json').read_text())
-                self.assertTrue(record['cleanup_complete'], record)
-                for file in ['server.pid','suite.pid']:
-                    with self.assertRaises(ProcessLookupError): os.kill(int((root/file).read_text()),0)
-            finally:
-                for file in ['server.pid','suite.pid']:
-                    if (root/file).exists():
-                        try:os.kill(int((root/file).read_text()),signal.SIGKILL)
-                        except ProcessLookupError:pass
-                if process.poll() is None:os.killpg(process.pid,signal.SIGKILL)
-                process.wait(timeout=5)
+            with (root/'wrapper.log').open('wb') as transcript:
+                process = subprocess.Popen([sys.executable,str(wrapper)],env=env,stdout=transcript,
+                                           stderr=transcript,start_new_session=True)
+                try:
+                    deadline=time.monotonic()+15
+                    while not ((root/'server.pid').exists() and (root/'suite.pid').exists()):
+                        if process.poll() is not None or time.monotonic()>=deadline:
+                            self.fail('Owned cancellation fixture did not start: ' + (root/'wrapper.log').read_text(errors='replace'))
+                        time.sleep(.02)
+                    process.send_signal(signal.SIGTERM)
+                    self.assertEqual(process.wait(timeout=5),143)
+                    report=json.loads((root/'artifacts/mobile/appium-android-suite.phase.json').read_text())
+                    self.assertEqual(report['status'],'cancelled')
+                    self.assertTrue(report['cleanup_complete'], report)
+                    record=json.loads((root/'artifacts/mobile/appium-android-server-cleanup.json').read_text())
+                    self.assertTrue(record['cleanup_complete'], record)
+                    for file in ['server.pid','suite.pid']:
+                        with self.assertRaises(ProcessLookupError): os.kill(int((root/file).read_text()),0)
+                finally:
+                    for file in ['server.pid','suite.pid']:
+                        if (root/file).exists():
+                            try:os.kill(int((root/file).read_text()),signal.SIGKILL)
+                            except ProcessLookupError:pass
+                    if process.poll() is None:os.killpg(process.pid,signal.SIGKILL)
+                    process.wait(timeout=5)
 
     def test_failure_screenshot_uses_only_the_owned_device_and_has_its_own_deadline(self):
         with tempfile.TemporaryDirectory() as directory:
