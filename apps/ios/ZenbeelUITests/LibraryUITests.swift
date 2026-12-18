@@ -78,7 +78,10 @@ import XCTest
         XCTAssertTrue(app.staticTexts["preview_content"].waitForExistence(timeout: 30))
         XCTAssertEqual(app.staticTexts["preview_content"].label, "Native XCTest bytes")
         tap(app, "close_preview")
-        XCTAssertFalse(app.staticTexts["preview_content"].exists)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"),
+            object: app.staticTexts["preview_content"])], timeout: 10), .completed,
+            "Closing the reader must dismiss its text before returning to the library.")
         tap(app, "item_\(name)")
         tap(app, "rename_item")
         let renamed = "Renamed-\(name)"
