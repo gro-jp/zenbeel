@@ -166,6 +166,39 @@ class NativeLibraryTests(unittest.TestCase):
     def save_note(self, name, text):
         self.tap('new_note'); self.fill('name_input', name); self.fill('note_body', text); self.tap('save_note')
 
+    def test_text_preview_is_exact_read_only_and_reports_unsupported_files(self):
+        base = os.environ['ZENBEEL_MOBILE_URL']
+        with urllib.request.urlopen(base + '/api/v1/session', timeout=5) as response:
+            csrf = json.load(response)['csrf']
+        cases = [('text', '家族 🦀\n<em>literal text</em>'.encode(), None), ('empty', b'', None),
+                 ('binary', b'\0\xff', 'UTF-8'), ('large', b'a' * (256 * 1024 + 1), '256 KiB')]
+        for label, original, failure in cases:
+            with self.subTest(kind=label):
+                name = 'AppiumPreview-' + uuid.uuid4().hex[:8] + '.txt'
+                boundary = uuid.uuid4().hex
+                body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+                        'Content-Type: application/octet-stream\r\n\r\n').encode() + original + f'\r\n--{boundary}--\r\n'.encode()
+                request = urllib.request.Request(base + '/api/v1/files', data=body, headers={
+                    'X-Zenbeel-CSRF': csrf, 'Accept': 'application/json', 'Content-Type': 'multipart/form-data; boundary=' + boundary})
+                with urllib.request.urlopen(request, timeout=15) as response: item = json.load(response)
+                self.search(name); self.tap('item_' + name); self.tap('preview_item')
+                if failure:
+                    self.wait.until(lambda _: failure in self.element('error_message').text)
+                    self.assertFalse(self.has_element('preview_content'))
+                else:
+                    self.wait.until(lambda _: self.element('preview_name').text == name)
+                    if original:
+                        self.assertEqual(self.element('preview_content').text, original.decode())
+                    else:
+                        self.assertEqual(self.element('preview_empty').text, 'This file is empty.')
+                    self.tap('close_preview')
+                    self.wait.until(lambda _: not self.has_element('preview_name'))
+                with urllib.request.urlopen(base + '/files/' + item['id'] + '/download', timeout=10) as response:
+                    self.assertEqual(response.read(), original)
+                request = urllib.request.Request(base + '/items/' + item['id'] + '/trash', data=b'',
+                    headers={'X-Zenbeel-CSRF': csrf, 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded'})
+                with urllib.request.urlopen(request, timeout=10) as response: self.assertEqual(response.status, 200)
+
     def upload_status(self, title):
         self.transfer_wait.until(lambda _: self.element('upload_status').text == title)
 

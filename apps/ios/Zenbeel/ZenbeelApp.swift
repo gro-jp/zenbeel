@@ -23,6 +23,7 @@ import ZenbeelKit
     @Published var section = "library"
     @Published var address: String
     @Published var share: SharePayload?
+    @Published private(set) var preview: TextPreview?
     private var client: LibraryClient
     let uploads = TransferSession(store: UploadStorage.queue())
     @Published private(set) var draft: UploadDraft?
@@ -62,6 +63,7 @@ import ZenbeelKit
     }
     func activity(_ name: String, screen: Bool = false) { Task { await client.activity(name, screen: screen) } }
     func navigate(_ section: String) {
+        closePreview()
         self.section = section; folder = nil; search = ""
         activity(section, screen: true)
         if section == "library" || section == "trash" { refresh() }
@@ -69,6 +71,7 @@ import ZenbeelKit
     func refresh() { perform { _ in } }
     func connect() {
         guard !busy, !hasUnconfirmedWork else { return }
+        closePreview()
         do {
             client = try LibraryClient(address: address)
             UserDefaults.standard.set(address, forKey: "workspace")
@@ -232,6 +235,28 @@ import ZenbeelKit
     func rememberImportReview(_ reviewed: UploadDraft, name: String, folder: String?) {
         do { _ = try importBatch?.edit(reviewed, name: name, folder: folder); error = nil }
         catch { self.error = error.localizedDescription }
+    }
+    func readText(_ item: ZenbeelKit.LibraryItem) {
+        guard !busy, !item.isFolder, item.trashedAt == nil else { return }
+        busy = true; error = nil; preview = nil
+        let api = client
+        Task {
+            defer { busy = false }
+            await api.activity("preview_open")
+            do {
+                preview = try await api.preview(item.id)
+                await api.activity("text_preview", screen: true)
+            } catch is CancellationError { }
+            catch {
+                self.error = error.localizedDescription
+                await api.activity("preview_failed")
+            }
+        }
+    }
+    func closePreview() {
+        guard preview != nil else { return }
+        preview = nil
+        activity("preview_close"); activity(section, screen: true)
     }
     func download(_ item: ZenbeelKit.LibraryItem) {
         guard !busy else { return }

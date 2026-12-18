@@ -6,6 +6,25 @@ version compatibility.
 
 ## Unreleased
 
+## v0.0.11 — 2026-12-18
+
+### Added
+
+- Read-only text previews in the HARM web UI, native SwiftUI app and Kotlin/Compose app, with selectable text, current file metadata and explicit Close.
+- A capability-advertised preview API for complete UTF-8 originals up to 256 KiB, preserving Unicode and line endings and reporting empty, unsupported, oversized, inaccessible and damaged files.
+- Native response validation and older-server guidance, literal browser rendering, and request cancellation with late-response protection when a reader closes.
+- Test-first decoding, API, privacy and client contracts; real native integration and reader flows in XCTest/Compose, Maestro, Appium and all three Playwright engines.
+- Required preview actions and native-to-server trace correlation with matching route, parent and session.
+
+### Fixed
+
+- Android review and confirmed upload requests share one immutable original, reducing peak memory for two 25 MiB imports while preserving encrypted queue records and retry bytes.
+
+### Scope
+
+- No database schema or encrypted upload-journal change. Preview content stays in memory; encrypted originals, metadata and upload receipts remain unchanged.
+- PDF/image rendering, editing and OCR are not included. iOS distribution remains a simulator preview.
+
 ## v0.0.10 — 2026-12-18
 
 ### Added

@@ -7,7 +7,7 @@ The app is a single private workspace with no authentication. Do not expose its 
 ## Native installation
 
 ```sh
-curl -fL https://github.com/gro-jp/zenbeel/releases/download/v0.0.10/install.sh -o install-zenbeel.sh
+curl -fL https://github.com/gro-jp/zenbeel/releases/download/v0.0.11/install.sh -o install-zenbeel.sh
 sh install-zenbeel.sh
 ```
 
@@ -59,7 +59,7 @@ KUBECONFIG="$HOME/.local/share/zenbeel-k8s/kubeconfig" kubectl -n zenbeel port-f
 On Linux, the default installer runs as root; its isolated kubeconfig is under `/root/.local/share/zenbeel-k8s`. Use `sudo` and that path for subsequent administration. For a production Kubernetes cluster, load/tag/push the release image into your own accessible registry and run the extracted bundle's script:
 
 ```sh
-python3 scripts/install/kubernetes.py --existing-cluster --image registry.example/zenbeel:v0.0.10
+python3 scripts/install/kubernetes.py --existing-cluster --image registry.example/zenbeel:v0.0.11
 ```
 
 The current kubectl context must identify the intended cluster; a default storage class is required. Provisioning a cloud account, cluster, registry credentials or a domain is outside this release. There is one app replica and a `Recreate` strategy because its encrypted file volume is single-writer. Keep the generated Secret and PVCs across upgrades. ClickStack's trace store persists; its optional UI account state is not persisted in the Kubernetes MVP.
@@ -68,7 +68,7 @@ The current kubectl context must identify the intended cluster; a default storag
 
 Stop the app before a consistent backup. Back up all three together: the PostgreSQL database/volume, the encrypted `library` directory/volume **including `master.key`**, and private installation settings. Without the original master key, encrypted files cannot be recovered. Keep backups private and test restoration on a separate installation. ClickStack volumes are optional operational-history backups.
 
-For native Linux, stop `zenbeel.service` while backing up; PostgreSQL runs in the `zenbeel` Compose project. For Docker, stop the app container while taking database and volume backups. Do not run `docker compose down -v` or delete Kubernetes PVCs when upgrading. Select a release explicitly with `ZENBEEL_VERSION=v0.0.10 sh install-zenbeel.sh`; release counters do not imply compatibility. Read each changelog before upgrading.
+For native Linux, stop `zenbeel.service` while backing up; PostgreSQL runs in the `zenbeel` Compose project. For Docker, stop the app container while taking database and volume backups. Do not run `docker compose down -v` or delete Kubernetes PVCs when upgrading. Select a release explicitly with `ZENBEEL_VERSION=v0.0.11 sh install-zenbeel.sh`; release counters do not imply compatibility. Read each changelog before upgrading.
 
 ## Development
 

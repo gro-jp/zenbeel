@@ -20,6 +20,7 @@ import org.zenbeel.core.InputRules
 import org.zenbeel.core.Library
 import org.zenbeel.core.LibraryClient
 import org.zenbeel.core.LibraryItem
+import org.zenbeel.core.TextPreview
 import org.zenbeel.core.UploadPhase
 import org.zenbeel.core.UploadRequest
 import org.zenbeel.core.TransferSession
@@ -50,6 +51,8 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
     var folder by mutableStateOf<String?>(null)
     var section by mutableStateOf("library")
     var share by mutableStateOf<SharePayload?>(null)
+    var preview by mutableStateOf<TextPreview?>(null)
+        private set
     init { recoverUpload() }
     fun recoverUpload(retry: Boolean = false) {
         if (busy) return
@@ -74,11 +77,13 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
     }
     fun activity(name: String, screen: Boolean = false) { viewModelScope.launch { client.activity(name, screen) } }
     fun navigate(destination: String) {
+        closePreview()
         section = destination; folder = null; search = ""; activity(destination, true)
         if (destination == "library" || destination == "trash") refresh()
     }
     fun connect() {
         if (busy || hasUnconfirmedWork) return
+        closePreview()
         try {
             client = LibraryClient(address)
             preferences.edit { putString("url", address) }
@@ -254,6 +259,25 @@ class LibraryModel(application: Application) : AndroidViewModel(application) {
         catch (failure: Exception) { error = failure.message }
     }
 
+    fun readText(item: LibraryItem) {
+        if (busy || item.isFolder || item.trashedAt != null) return
+        busy = true; error = null; preview = null
+        val api = client
+        viewModelScope.launch {
+            try {
+                api.activity("preview_open")
+                preview = api.preview(item.id)
+                api.activity("text_preview", screen = true)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { error = failure.message; api.activity("preview_failed") }
+            finally { busy = false }
+        }
+    }
+    fun closePreview() {
+        if (preview == null) return
+        preview = null
+        activity("preview_close"); activity(section, screen = true)
+    }
     fun download(item: LibraryItem) {
         if (busy) return
         busy = true; error = null; activity("share")

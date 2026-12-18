@@ -133,6 +133,32 @@ appId: org.zenbeel.app
     enabled: true
 - extendedWaitUntil:
     visible:
+      id: preview_item
+      enabled: true
+    timeout: 30000
+- tapOn:
+    id: preview_item
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: preview_content
+      text: Written through the native Maestro flow.
+    timeout: 30000
+- tapOn:
+    id: close_preview
+    enabled: true
+- assertNotVisible:
+    id: preview_content
+- extendedWaitUntil:
+    visible:
+      id: item_${NOTE_NAME}
+      enabled: true
+    timeout: 30000
+- tapOn:
+    id: item_${NOTE_NAME}
+    enabled: true
+- extendedWaitUntil:
+    visible:
       id: trash_item
       enabled: true
     timeout: 30000

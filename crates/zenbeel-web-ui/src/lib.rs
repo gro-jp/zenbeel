@@ -122,6 +122,14 @@ fn shell(lib: &Library, csrf: &str, message: Option<&str>) -> Markup {
                             }
                         }
                     }
+                    dialog #text-preview .text-reader aria-labelledby="preview-title" {
+                        h2 #preview-title { "Text preview" }
+                        p #preview-name .reader-name {}
+                        p #preview-meta .subtle {}
+                        p #preview-state role="status" aria-live="polite" {}
+                        pre #preview-content tabindex="0" aria-label="File text" {}
+                        div.actions { button.btn type="button" data-close { "Close" } }
+                    }
                     dialog #new-folder {
                         h2 { "A new place for your files" }
                         form action="/api/v1/folders" method="post" hx-post="/api/v1/folders" hx-target="#zb-stage" hx-swap="morph" {
@@ -189,6 +197,8 @@ fn item_row(item: &Item, lib: &Library, csrf: &str) -> Markup {
                                 button.btn type="submit" { "Save name" }
                             }
                             @if item.kind == "file" {
+                                button.btn type="button" data-preview=(format!("/files/{}/preview", item.id))
+                                    data-preview-id=(item.id) data-preview-name=(item.name) { "Read text" }
                                 form action=(format!("/items/{}/move", item.id)) method="post" hx-post=(format!("/items/{}/move", item.id)) hx-target="#zb-stage" hx-swap="morph" {
                                     (fields(lib, csrf)) label for=(format!("move-{}", item.id)) { "Move to" }
                                     select id=(format!("move-{}", item.id)) name="folder" {
@@ -240,6 +250,49 @@ fn icon(name: &str) -> Markup {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn preview_item(kind: &str) -> Item {
+        Item {
+            id: zenbeel_core::new_id(),
+            parent_id: None,
+            name: "read <me>.txt".into(),
+            kind: kind.into(),
+            byte_size: 10,
+            blake3_hash: None,
+            created_at: "2026-12-18T00:00:00Z".parse().unwrap(),
+            trashed_at: None,
+        }
+    }
+
+    #[test]
+    fn text_preview_has_an_accessible_reader_and_only_live_files_offer_it() {
+        let lib = Library {
+            items: vec![preview_item("file")],
+            ..Default::default()
+        };
+        let page = render(&lib, "token", false, None).into_string();
+        assert!(page.contains("data-preview="));
+        assert!(page.contains("Read text"));
+        assert!(page.contains("id=\"text-preview\""));
+        assert!(page.contains("aria-labelledby=\"preview-title\""));
+        assert!(page.contains("id=\"preview-content\""));
+        assert!(page.contains("read &lt;me&gt;.txt"));
+        let trashed = Library { trash: true, ..lib };
+        assert!(
+            !render(&trashed, "token", true, None)
+                .into_string()
+                .contains("data-preview=")
+        );
+        let folders = Library {
+            items: vec![preview_item("folder")],
+            ..Default::default()
+        };
+        assert!(
+            !render(&folders, "token", true, None)
+                .into_string()
+                .contains("data-preview=")
+        );
+    }
 
     #[test]
     fn full_page_has_accessible_landmarks_and_local_mode() {

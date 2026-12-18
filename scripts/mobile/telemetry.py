@@ -9,6 +9,7 @@ import time
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportMetricsServiceRequest
+from trace_links import correlated_routes
 
 path = Path(os.environ['ZENBEEL_MOBILE_STATE']) / 'otlp.jsonl'
 platform = os.environ['ZENBEEL_MOBILE_PLATFORM']
@@ -51,7 +52,7 @@ def inspect():
                             metrics |= any(any(a.key == 'client.platform' and a.value.string_value == platform for a in point.attributes) for point in metric.sum.data_points)
     linked = [span for span in servers if (span.trace_id.hex(), span.parent_span_id.hex()) in clients]
     sessions = all(any(a.key == 'rum.sessionId' and a.value.string_value for a in span.attributes) for span in linked)
-    return len(linked), events, actions, sessions, logs, metrics
+    return len(linked), events, actions, sessions, logs, metrics, correlated_routes(servers, clients)
 
 required_actions = {('mobile.screen', 'scanner')} | {('mobile.action', action) for action in (
     'scan_capture', 'scan_page_added', 'scan_review', 'scan_remove', 'scan_save', 'scan_cancel',
@@ -64,14 +65,16 @@ required_actions |= {('mobile.action', action) for action in (
     'upload_recovery_retry', 'upload_cleanup',
     'transfer_queued', 'transfer_resume', 'transfer_select',
     'import_batch', 'import_skip', 'import_cancel', 'import_pause', 'import_continue', 'import_read_failed',
+    'preview_open', 'preview_close', 'preview_failed',
 )}
 required_actions.add(('mobile.screen', 'upload_review'))
 required_actions.add(('mobile.screen', 'transfers'))
+required_actions.add(('mobile.screen', 'text_preview'))
 
 for _ in range(90):
-    linked, events, actions, sessions, logs, metrics = inspect()
-    if linked >= 8 and {'mobile.request', 'mobile.action', 'mobile.screen'} <= events and required_actions <= actions and sessions and logs and metrics:
+    linked, events, actions, sessions, logs, metrics, routes = inspect()
+    if linked >= 8 and {'mobile.request', 'mobile.action', 'mobile.screen'} <= events and required_actions <= actions and sessions and logs and metrics and '/files/{id}/preview' in routes:
         print(f'{platform}: {linked} native-to-server trace links; session propagation, screen/action spans, {len(required_actions)} required events, logs and metrics verified.')
         break
     time.sleep(1)
-else: raise SystemExit(f'Incomplete native telemetry: linked={linked}, events={sorted(events)}, missing_actions={sorted(required_actions - actions)}, sessions={sessions}, logs={logs}, metrics={metrics}')
+else: raise SystemExit(f'Incomplete native telemetry: linked={linked}, events={sorted(events)}, missing_actions={sorted(required_actions - actions)}, sessions={sessions}, logs={logs}, metrics={metrics}, correlated_routes={sorted(routes)}')

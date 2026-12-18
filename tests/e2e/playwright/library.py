@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Real browser acceptance tests against a running Zenbeel instance."""
 import os
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -10,6 +11,84 @@ from playwright.sync_api import sync_playwright, expect
 BASE = os.environ.get('ZENBEEL_BASE_URL', 'http://127.0.0.1:7140')
 
 class LibraryBrowserTests(unittest.TestCase):
+    def test_text_previews_are_literal_bounded_and_cleared_on_close(self):
+        with sync_playwright() as playwright:
+            for engine in os.environ.get('ZENBEEL_BROWSERS', 'chromium,firefox,webkit').split(','):
+                with self.subTest(engine=engine):
+                    options = {'channel': 'chromium'} if engine == 'chromium' else {}
+                    browser = getattr(playwright, engine).launch(**options)
+                    context = browser.new_context(viewport={'width': 390, 'height': 844})
+                    page = context.new_page()
+                    errors = []
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    csrf = context.request.get(BASE + '/api/v1/session').json()['csrf']
+                    original = '家族 🦀\n\t<em>literal text</em>\r\nEnd.'
+                    cases = [('text', original.encode(), None), ('empty', b'', None),
+                             ('binary', b'\0\xff', 'UTF-8'), ('large', b'a' * (256 * 1024 + 1), '256 KiB')]
+                    for label, payload, error in cases:
+                        name = 'Preview-' + uuid.uuid4().hex[:8] + '-' + label + '.txt'
+                        response = context.request.post(BASE + '/api/v1/files',
+                            headers={'X-Zenbeel-CSRF': csrf, 'Accept': 'application/json'},
+                            multipart={'file': {'name': name, 'mimeType': 'text/plain', 'buffer': payload}})
+                        self.assertEqual(response.status, 200)
+                        item = response.json()
+                        page.goto(BASE + '/?q=' + name)
+                        row = page.locator('tbody tr').filter(has_text=name)
+                        row.locator('summary').click()
+                        row.get_by_role('button', name='Read text', exact=True).click()
+                        dialog = page.get_by_role('dialog', name='Text preview', exact=True)
+                        expect(dialog).to_be_visible()
+                        if error:
+                            expect(dialog.locator('#preview-state')).to_contain_text(error)
+                            expect(dialog.locator('#preview-content')).to_have_text('')
+                        else:
+                            expect(dialog.locator('#preview-name')).to_have_text(name)
+                            expect(dialog.locator('#preview-content')).to_have_text(payload.decode(), use_inner_text=False)
+                            self.assertEqual(dialog.locator('#preview-content').text_content(), payload.decode())
+                            self.assertEqual(dialog.locator('#preview-content em').count(), 0)
+                            if not payload: expect(dialog.locator('#preview-state')).to_have_text('This file is empty.')
+                        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 390)
+                        page.keyboard.press('Escape')
+                        expect(dialog).not_to_be_visible()
+                        expect(page.locator('#preview-content')).to_have_text('')
+                        if label == 'text':
+                            endpoint = BASE + '/files/' + item['id'] + '/preview'
+                            invalid = {'id': item['id'], 'name': name, 'byte_size': 3, 'text': '\ud800'}
+                            page.route(endpoint, lambda route: route.fulfill(
+                                status=200, content_type='application/json', body=json.dumps(invalid)))
+                            row.get_by_role('button', name='Read text', exact=True).click()
+                            expect(dialog.locator('#preview-state')).to_contain_text('could not be verified')
+                            expect(dialog.locator('#preview-content')).to_have_text('')
+                            page.keyboard.press('Escape')
+                            page.unroute(endpoint)
+
+                            # Model a completed response whose callback arrives after closing.
+                            page.evaluate("""() => {
+                              window.previewOriginalFetch = window.fetch;
+                              window.fetch = (input, options) => String(input).endsWith('/preview')
+                                ? new Promise(resolve => { window.finishPreview = resolve; })
+                                : window.previewOriginalFetch(input, options);
+                            }""")
+                            row.get_by_role('button', name='Read text', exact=True).click()
+                            expect(dialog.locator('#preview-state')).to_have_text('Loading text…')
+                            page.keyboard.press('Escape')
+                            page.evaluate("""async preview => {
+                              window.finishPreview(new Response(JSON.stringify(preview), {status: 200}));
+                              await new Promise(resolve => requestAnimationFrame(resolve));
+                              window.fetch = window.previewOriginalFetch;
+                              delete window.previewOriginalFetch; delete window.finishPreview;
+                            }""", {'id': item['id'], 'name': name, 'byte_size': 4, 'text': 'late'})
+                            expect(dialog).not_to_be_visible()
+                            expect(page.locator('#preview-content')).to_have_text('')
+                        self.assertEqual(context.request.get(BASE + '/files/' + item['id'] + '/download').body(), payload)
+                        self.assertEqual(context.request.post(BASE + '/items/' + item['id'] + '/trash',
+                            headers={'X-Zenbeel-CSRF': csrf, 'Accept': 'application/json'}, form={'csrf': csrf}).status, 200)
+                        page.goto(BASE + '/?trash=true&q=' + name)
+                        expect(page.locator('tbody tr').filter(has_text=name).get_by_role('button', name='Read text')).to_have_count(0)
+                    self.assertEqual(errors, [])
+                    context.close()
+                    browser.close()
+
     def test_file_lifecycle_in_all_engines(self):
         with sync_playwright() as playwright:
             for engine in os.environ.get('ZENBEEL_BROWSERS', 'chromium,firefox,webkit').split(','):

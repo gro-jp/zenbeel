@@ -9,22 +9,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 
 /** One logical upload. Callers cannot mutate the retained bytes between attempts. */
-class UploadRequest private constructor(rawName: String, bytes: ByteArray, folder: String?, requestId: String) {
-    constructor(rawName: String, bytes: ByteArray, folder: String? = null) : this(rawName, bytes, folder, UUID.randomUUID().toString())
+class UploadRequest private constructor(rawName: String, private val content: UploadContent, folder: String?, requestId: String) {
+    constructor(rawName: String, bytes: ByteArray, folder: String? = null) : this(rawName, UploadContent(bytes), folder, UUID.randomUUID().toString())
     val name = InputRules.name(rawName)
     val folder = folder?.let(InputRules::id)?.lowercase()
-    val size = bytes.size.also(InputRules::size)
+    val size = content.size
     val id = InputRules.id(requestId).lowercase()
-    private val content = bytes.copyOf()
     internal val boundary get() = "Zenbeel-$id"
-    internal fun body() = Multipart.file(name, content, folder, boundary)
-    internal fun persistenceBytes() = content.copyOf()
-    internal fun writePersistenceBytes(destination: ByteBuffer) { destination.put(content) }
+    internal fun body() = content.multipart(name, folder, boundary)
+    internal fun persistenceBytes() = content.copyBytes()
+    internal fun writePersistenceBytes(destination: ByteBuffer) { content.writeTo(destination) }
     internal fun matches(item: LibraryItem) = item.kind == "file" && item.name == name &&
         item.parentId?.lowercase() == folder && item.byteSize == size.toLong() && item.trashedAt == null &&
         runCatching { InputRules.id(item.id) }.isSuccess
     companion object {
-        internal fun restore(name: String, bytes: ByteArray, folder: String?, id: String) = UploadRequest(name, bytes, folder, id)
+        internal fun reviewed(name: String, content: UploadContent, folder: String?) = UploadRequest(name, content, folder, UUID.randomUUID().toString())
+        internal fun restore(name: String, bytes: ByteArray, folder: String?, id: String) = UploadRequest(name, UploadContent(bytes), folder, id)
     }
 }
 

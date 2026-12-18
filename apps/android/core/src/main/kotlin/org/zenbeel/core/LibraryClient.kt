@@ -96,12 +96,16 @@ class LibraryClient(address: String, private val transport: HttpTransport = UrlT
         catch (_: Exception) { /* Offline screen actions do not block navigation. */ }
     }
     private suspend fun send(path: String, route: String = path, method: String = "GET", query: Map<String, String> = emptyMap(),
-                             body: ByteArray = byteArrayOf(), type: String? = null, uploadId: String? = null): ByteArray = mutex.withLock {
+                             body: ByteArray = byteArrayOf(), type: String? = null, uploadId: String? = null,
+                             requiredCapability: String? = null): ByteArray = mutex.withLock {
         try {
             // A retry must also discover a workspace upgraded since its failed attempt.
-            if (csrf == null || uploadId != null) connect()
+            if (csrf == null || uploadId != null || requiredCapability != null) connect()
             val action = Trace()
             for (attempt in 0..1) {
+                if (requiredCapability != null && requiredCapability !in capabilities) {
+                    throw ClientException("Upgrade your workspace to Zenbeel v0.0.11 or later to read text previews.")
+                }
                 if (uploadId != null && "upload-idempotency-v1" !in capabilities) {
                     throw ClientException("Upgrade your workspace to Zenbeel v0.0.4 or later to upload safely.")
                 }
@@ -123,6 +127,14 @@ class LibraryClient(address: String, private val transport: HttpTransport = UrlT
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: IOException) { throw ClientException(if (uploadId != null) "Upload not confirmed. Check the connection and choose Retry."
             else "Cannot reach your workspace. Check the connection, then refresh before retrying a change.") }
+    }
+    suspend fun preview(id: String): TextPreview {
+        InputRules.id(id)
+        val response = send("/files/$id/preview", "/files/{id}/preview", requiredCapability = "text-preview-v1")
+        if (response.size > 2 * 1024 * 1024) throw ClientException("This text preview could not be verified. Download the original instead.")
+        val preview = runCatching { json.decodeFromString<TextPreview>(response.decodeToString(throwOnInvalidSequence = true)) }.getOrNull()
+            ?: throw ClientException("This text preview could not be verified. Download the original instead.")
+        return preview.validatedFor(id)
     }
     suspend fun library(folder: String? = null, search: String = "", trash: Boolean = false): Library {
         val query = mutableMapOf("q" to search, "trash" to trash.toString())

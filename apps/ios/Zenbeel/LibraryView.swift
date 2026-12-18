@@ -62,6 +62,30 @@ struct LibraryView: View {
         .task { model.refresh(); model.activity("library", screen: true) }
         .sheet(item: $editor) { editor in editorView(editor) }
         .sheet(item: $model.share) { ShareSheet(payload: $0) }
+        .sheet(item: Binding(get: { model.preview }, set: { value in
+            if case nil = value { model.closePreview() }
+        })) { preview in
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(verbatim: preview.name).font(.headline).accessibilityIdentifier("preview_name")
+                        Text("UTF-8 · \(ByteCountFormatter.string(fromByteCount: preview.byteSize, countStyle: .binary))")
+                            .font(.caption).foregroundStyle(.secondary)
+                        if preview.text.isEmpty {
+                            Text("This file is empty.").accessibilityIdentifier("preview_empty")
+                        } else {
+                            Text(verbatim: preview.text).font(.system(.body, design: .monospaced))
+                                .textSelection(.enabled).accessibilityIdentifier("preview_content")
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding()
+                }.navigationTitle("Text preview").navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Close", action: model.closePreview).accessibilityIdentifier("close_preview")
+                        }
+                    }
+            }
+        }
         .sheet(isPresented: $scanner, onDismiss: {
             if let data = scannedData {
                 scannedData = nil
@@ -109,6 +133,7 @@ struct LibraryView: View {
                 } else {
                     Button("Rename") { name = item.name; editor = .rename }.accessibilityIdentifier("rename_item")
                     if !item.isFolder {
+                        Button("Read text") { model.readText(item); selected = nil }.accessibilityIdentifier("preview_item")
                         Button("Move") { editor = .move }.accessibilityIdentifier("move_item")
                         Button("Download / Share") { model.download(item); selected = nil }.accessibilityIdentifier("share_item")
                     }
