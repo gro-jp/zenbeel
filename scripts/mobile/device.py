@@ -6,9 +6,13 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shlex
 import subprocess
 import time
+import uuid
+
+from processes import run_phase
 
 def output(*args, **kwargs): return subprocess.check_output(args, text=True, **kwargs).strip()
 def run(*args, **kwargs): return subprocess.run(args, check=True, **kwargs)
@@ -84,9 +88,20 @@ def stop(state):
     if not path.exists(): return
     owner = json.loads(path.read_text())
     if owner['platform'] == 'ios':
-        subprocess.run(['xcrun', 'simctl', 'shutdown', owner['device']], check=False)
-        run('xcrun', 'simctl', 'delete', owner['device'])
-    else: run(owner['adb'], '-s', owner['device'], 'emu', 'kill')
+        try: uuid.UUID(owner['device'])
+        except (ValueError, TypeError, AttributeError): raise ValueError('Expected an owned simulator UUID') from None
+        run_phase(['xcrun', 'simctl', 'shutdown', owner['device']], state / 'shutdown.log',
+                  name='simulator shutdown', timeout=60, check=False)
+        run_phase(['xcrun', 'simctl', 'delete', owner['device']], state / 'delete.log',
+                  name='simulator deletion', timeout=60)
+    elif owner['platform'] == 'android':
+        if not re.fullmatch(r'emulator-[0-9]+', owner['device']):
+            raise ValueError('Expected an owned emulator serial')
+        port = int(owner['device'].split('-')[1])
+        if not 5554 <= port <= 5682 or port % 2: raise ValueError('Invalid owned emulator port')
+        run_phase([owner['adb'], '-s', owner['device'], 'emu', 'kill'], state / 'shutdown.log',
+                  name='emulator shutdown', timeout=60)
+    else: raise ValueError('Unknown owned device platform')
     path.unlink()
 
 if __name__ == '__main__':

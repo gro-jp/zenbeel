@@ -39,10 +39,10 @@ from the same GitHub release. Run one platform at a time from the repository roo
 source "$TMPDIR/zenbeel-mobile-tools/ios.env"
 .venv/bin/python scripts/mobile/verify_published_upgrade.py \
   --platform ios \
-  --candidate artifacts/download/zenbeel-v0.0.11-ios-simulator.tar.gz \
+  --candidate artifacts/download/zenbeel-v0.0.12-ios-simulator.tar.gz \
   --sha256 '<digest from SHA256SUMS>' \
   --commit '<value from SOURCE_COMMIT>' \
-  --state .zenbeel/upgrade-v0.0.11-ios \
+  --state .zenbeel/upgrade-v0.0.12-ios \
   --port 7145
 ```
 

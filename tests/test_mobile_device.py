@@ -1,9 +1,14 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
+import sys
+import tempfile
 import unittest
 from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/mobile'))
 
 spec = importlib.util.spec_from_file_location('mobile_device', Path(__file__).resolve().parents[1] / 'scripts/mobile/device.py')
 device = importlib.util.module_from_spec(spec)
@@ -67,5 +72,54 @@ class NativeDeviceOwnershipTests(unittest.TestCase):
             with self.subTest(port=port), patch.object(device, 'output') as command:
                 with self.assertRaises(SystemExit): device.available_android_serial('/sdk/adb', port)
                 command.assert_not_called()
+
+class NativeDeviceCleanupTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.state = Path(temporary.name)
+        self.owner = self.state / 'device.json'
+        self.identifier = '11111111-1111-4111-8111-111111111111'
+        self.owner.write_text(json.dumps({'platform': 'ios', 'device': self.identifier}))
+
+    def test_shutdown_timeout_keeps_ownership_and_does_not_delete_a_running_device(self):
+        with patch.object(device, 'run_phase', side_effect=subprocess.TimeoutExpired(['simctl'], 60)) as command:
+            with self.assertRaises(subprocess.TimeoutExpired): device.stop(self.state)
+        self.assertTrue(self.owner.exists())
+        self.assertEqual(command.call_count, 1)
+        self.assertEqual(command.call_args.args[0], ['xcrun', 'simctl', 'shutdown', self.identifier])
+        self.assertEqual(command.call_args.kwargs['timeout'], 60)
+
+    def test_already_shutdown_device_is_deleted_only_after_a_bounded_successful_delete(self):
+        results = [subprocess.CompletedProcess([], 149), subprocess.CompletedProcess([], 0)]
+        with patch.object(device, 'run_phase', side_effect=results) as command:
+            device.stop(self.state)
+        self.assertFalse(self.owner.exists())
+        self.assertEqual(command.call_args_list[1].args[0], ['xcrun', 'simctl', 'delete', self.identifier])
+        self.assertTrue(all(call.kwargs['timeout'] == 60 for call in command.call_args_list))
+
+    def test_delete_failure_keeps_the_original_owner_record(self):
+        before = self.owner.read_bytes()
+        with patch.object(device, 'run_phase', side_effect=[
+                subprocess.CompletedProcess([], 0), subprocess.CalledProcessError(1, ['simctl'])]):
+            with self.assertRaises(subprocess.CalledProcessError): device.stop(self.state)
+        self.assertEqual(self.owner.read_bytes(), before)
+
+    def test_android_cleanup_targets_only_the_recorded_emulator(self):
+        self.owner.write_text(json.dumps({'platform': 'android', 'device': 'emulator-5566', 'adb': '/sdk/adb'}))
+        with patch.object(device, 'run_phase', return_value=subprocess.CompletedProcess([], 0)) as command:
+            device.stop(self.state)
+        self.assertEqual(command.call_args.args[0], ['/sdk/adb', '-s', 'emulator-5566', 'emu', 'kill'])
+        self.assertEqual(command.call_args.kwargs['timeout'], 60)
+        self.assertFalse(self.owner.exists())
+
+    def test_malformed_owner_cannot_target_a_physical_device_or_all_simulators(self):
+        for owner in [{'platform':'android','device':'physical-phone','adb':'/sdk/adb'},
+                      {'platform':'ios','device':'all'}, {'platform':'unknown','device':self.identifier}]:
+            self.owner.write_text(json.dumps(owner))
+            with patch.object(device, 'run_phase') as command:
+                with self.assertRaises(ValueError): device.stop(self.state)
+            command.assert_not_called()
+            self.assertTrue(self.owner.exists())
 
 if __name__ == '__main__': unittest.main()

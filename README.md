@@ -4,16 +4,16 @@
 
 A self-hosted personal file library. Keep files in your own workspace, organize them into folders, and download the originals whenever you need them.
 
-**v0.0.11** adds [text previews](docs/text-previews.md) on web, iOS and Android: read complete UTF-8 notes and files up to 256 KiB with their original Unicode and line breaks. [Native upgrade verification](docs/native-upgrades.md) continues to check retained encrypted uploads, unchanged retries and exact downloaded originals. Both native apps support multi-file imports: select up to five documents, review each name and folder, then Save, Skip or Cancel remaining. Review later keeps edits while the app stays open. Accepted copies use the encrypted transfer queue with explicit Retry/Resume after restart. Android previews use a stable signing certificate. SwiftUI and Kotlin/Compose apps accompany the Rust server and responsive HARM web interface. Operations include single-level folders, uploads up to 25 MiB per file, filename search, rename, move, download, trash, and restore. PostgreSQL uses forced row-level security; original files use XChaCha20-Poly1305 envelope encryption and BLAKE3 checks. Browser, HTTP, database, storage and native activity emits OpenTelemetry to ClickStack. See the [mobile guide](docs/mobile.md), [batch imports](docs/batch-import.md), [transfer queue](docs/upload-queue.md) and [retry contract](docs/upload-retries.md).
+**v0.0.12** improves [native CI diagnostics](docs/ci.md#native-failure-diagnostics) with bounded Appium runs and evidence retained before simulator cleanup. The apps include [text previews](docs/text-previews.md) on web, iOS and Android: read complete UTF-8 notes and files up to 256 KiB with their original Unicode and line breaks. [Native upgrade verification](docs/native-upgrades.md) continues to check retained encrypted uploads, unchanged retries and exact downloaded originals. Both native apps support multi-file imports: select up to five documents, review each name and folder, then Save, Skip or Cancel remaining. Review later keeps edits while the app stays open. Accepted copies use the encrypted transfer queue with explicit Retry/Resume after restart. Android previews use a stable signing certificate. SwiftUI and Kotlin/Compose apps accompany the Rust server and responsive HARM web interface. Operations include single-level folders, uploads up to 25 MiB per file, filename search, rename, move, download, trash, and restore. PostgreSQL uses forced row-level security; original files use XChaCha20-Poly1305 envelope encryption and BLAKE3 checks. Browser, HTTP, database, storage and native activity emits OpenTelemetry to ClickStack. See the [mobile guide](docs/mobile.md), [batch imports](docs/batch-import.md), [transfer queue](docs/upload-queue.md) and [retry contract](docs/upload-retries.md).
 
 **Local workspace only:** authentication is intentionally deferred to an external Keycloak integration. Native and Docker HTTP ports bind to loopback; Kubernetes uses ClusterIP and loopback port forwarding. Use an SSH tunnel for a remote server. Everyone who can reach the app has access to this workspace.
 
 ## Install
 
-Download the installer from the [release](https://github.com/gro-jp/zenbeel/releases/tag/v0.0.11), inspect it, and run:
+Download the installer from the [release](https://github.com/gro-jp/zenbeel/releases/tag/v0.0.12), inspect it, and run:
 
 ```sh
-curl -fL https://github.com/gro-jp/zenbeel/releases/download/v0.0.11/install.sh -o install-zenbeel.sh
+curl -fL https://github.com/gro-jp/zenbeel/releases/download/v0.0.12/install.sh -o install-zenbeel.sh
 sh install-zenbeel.sh
 ```
 
@@ -59,7 +59,7 @@ Tests cover the real database, encryption/tamper boundaries, HTTP protections, g
 
 ## Scope and community
 
-The [v0.0.1 plan](docs/v0.0.1-plan.md) defines the server baseline; the [mobile guide](docs/mobile.md) defines the v0.0.11 preview. Keycloak, multi-user sharing, background mobile sync, OCR, accounting, content search, AI sorting, nested folders and large/resumable uploads remain on the [roadmap](docs/roadmap.md). Specification documents describe future architecture, not shipping functionality. Trashed files remain recoverable; permanent deletion is not available yet.
+The [v0.0.1 plan](docs/v0.0.1-plan.md) defines the server baseline; the [mobile guide](docs/mobile.md) defines the v0.0.12 preview. Keycloak, multi-user sharing, background mobile sync, OCR, accounting, content search, AI sorting, nested folders and large/resumable uploads remain on the [roadmap](docs/roadmap.md). Specification documents describe future architecture, not shipping functionality. Trashed files remain recoverable; permanent deletion is not available yet.
 
 `main` is protected, including for administrators. Changes require PRs and the successful, up-to-date **Merge gate**. Source branches are deleted after merging. Releases use a base-100 sequential counter: `v0.0.1` … `v0.0.99`, `v0.1.0` … ([policy](docs/releases.md)). Repository settings and all deployment configuration are versioned under `deploy/`.
 

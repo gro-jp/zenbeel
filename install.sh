@@ -29,7 +29,7 @@ parser = argparse.ArgumentParser(description='Install Zenbeel with generated con
 parser.add_argument('--mode', choices=['native', 'docker', 'k8s'], default='native')
 parser.add_argument('--port', type=int, default=7140)
 args = parser.parse_args()
-version = os.environ.get('ZENBEEL_VERSION', 'v0.0.11')
+version = os.environ.get('ZENBEEL_VERSION', 'v0.0.12')
 import re
 if not re.fullmatch(r'v(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)', version): raise SystemExit('Invalid version')
 system = platform.system()
