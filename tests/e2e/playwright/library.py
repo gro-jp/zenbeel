@@ -82,7 +82,7 @@ class LibraryBrowserTests(unittest.TestCase):
                             expect(page.locator('#preview-content')).to_have_text('')
                         self.assertEqual(context.request.get(BASE + '/files/' + item['id'] + '/download').body(), payload)
                         self.assertEqual(context.request.post(BASE + '/items/' + item['id'] + '/trash',
-                            headers={'X-Zenbeel-CSRF': csrf, 'Accept': 'application/json'}, form={}).status, 200)
+                            headers={'X-Zenbeel-CSRF': csrf, 'Accept': 'application/json'}, form={'csrf': csrf}).status, 200)
                         page.goto(BASE + '/?trash=true&q=' + name)
                         expect(page.locator('tbody tr').filter(has_text=name).get_by_role('button', name='Read text')).to_have_count(0)
                     self.assertEqual(errors, [])
