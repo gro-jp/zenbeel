@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
 # Native mobile preview
 
-Zenbeel includes Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. The v0.0.11 apps add [read-only text previews](text-previews.md), with selectable UTF-8 originals up to 256 KiB and clear handling for unsupported files. Repeatable [upgrade verification](native-upgrades.md) remains required. Both apps support [multi-file imports](batch-import.md) with sequential review, backed by the bounded [transfer queue](upload-queue.md) and encrypted recovery, alongside upload review, Android scan editing and explicit Retry using the [server upload contract](upload-retries.md). Both apps talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
+Zenbeel includes Swift 6 / SwiftUI for iPhone and iPad, and Kotlin / Jetpack Compose for Android phones and tablets. The v0.0.12 apps include [read-only text previews](text-previews.md), with selectable UTF-8 originals up to 256 KiB and clear handling for unsupported files. Repeatable [upgrade verification](native-upgrades.md) remains required. Both apps support [multi-file imports](batch-import.md) with sequential review, backed by the bounded [transfer queue](upload-queue.md) and encrypted recovery, alongside upload review, Android scan editing and explicit Retry using the [server upload contract](upload-retries.md). Both apps talk to the same local Rust workspace API. There are no WebViews, cross-platform UI runtimes, or proprietary scanner libraries.
 
 ## Available operations
 
@@ -25,10 +25,10 @@ Android scans stay in memory. Tap a thumbnail to review it, rotate it clockwise 
 
 ## Run Android
 
-Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.11-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
+Install the Android SDK platform tools and start the local Zenbeel server. Download `zenbeel-v0.0.12-android-debug.apk` from the release, verify it against `SHA256SUMS`, then run:
 
 ```sh
-adb install -r zenbeel-v0.0.11-android-debug.apk
+adb install -r zenbeel-v0.0.12-android-debug.apk
 adb reverse tcp:7140 tcp:7140
 adb shell am start -n org.zenbeel.app/.MainActivity
 ```
@@ -39,10 +39,10 @@ The v0.0.7 and earlier APKs used disposable CI keys. Android may reject their fi
 
 ## Run iOS
 
-The release contains `zenbeel-v0.0.11-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
+The release contains `zenbeel-v0.0.12-ios-simulator.tar.gz`, built for both Intel and Apple Silicon simulators. Extract it and use a booted simulator in Xcode:
 
 ```sh
-xcrun simctl install booted zenbeel-v0.0.11-ios-simulator/Zenbeel.app
+xcrun simctl install booted zenbeel-v0.0.12-ios-simulator/Zenbeel.app
 xcrun simctl launch booted org.zenbeel.app --workspace http://127.0.0.1:7140
 ```
 

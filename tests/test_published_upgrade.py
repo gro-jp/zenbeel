@@ -69,16 +69,23 @@ class PublishedUpgradeTests(unittest.TestCase):
                 if str(root / 'scripts/mobile/device.py') in command:
                     device = state / 'device'; device.mkdir()
                     (device / 'device.json').write_text(json.dumps({'platform': 'android', 'device': 'emulator-5566', 'adb': '/sdk/adb'}))
+            def failed_acceptance(*_args):
+                logs = root / 'artifacts/mobile'; logs.mkdir(parents=True)
+                (logs / 'appium-android-suite.log').write_text('acceptance failure evidence')
+                raise RuntimeError('acceptance failed')
+            def failed_cleanup(*_args):
+                self.assertEqual((state / 'diagnostics/appium-android-suite.log').read_text(), 'acceptance failure evidence')
+                raise RuntimeError('device cleanup failed')
             with patch.object(published, 'ROOT', root), patch.object(published, 'preflight'), \
                     patch.object(published, 'validate_candidate'), patch.object(published, 'prepare', return_value=root / 'baseline.apk'), \
                     patch.object(published.subprocess, 'run', side_effect=execute), \
                     patch.object(published.subprocess, 'check_output', return_value=str(compiler) + '\n'), \
-                    patch.object(published.appium_runner, 'run_suite', side_effect=RuntimeError('acceptance failed')), \
-                    patch.object(published.device, 'stop') as stop_device, patch.object(published.backend, 'stop') as stop_backend:
+                    patch.object(published.appium_runner, 'run_suite', side_effect=failed_acceptance), \
+                    patch.object(published.cleanup, 'stop_fixtures', side_effect=failed_cleanup) as stop_fixtures:
                 with self.assertRaisesRegex(RuntimeError, 'acceptance failed'): published.verify(args)
             self.assertEqual(commands[0][:4], ['rustup', 'run', '1.100.1', 'cargo'])
-            stop_device.assert_called_once_with(state / 'device')
-            stop_backend.assert_called_once_with(state / 'backend')
+            stop_fixtures.assert_called_once_with(state / 'device', state / 'backend', state / 'diagnostics/cleanup')
+            self.assertTrue((state / 'diagnostics').is_dir())
             self.assertEqual((unrelated / 'keep.txt').read_text(), 'personal data')
             self.assertFalse((state / 'report.json').exists())
 

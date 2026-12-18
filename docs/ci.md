@@ -208,3 +208,37 @@ The `Package` matrix builds macOS Intel/Apple Silicon and Linux x64/ARM64 archiv
 A successful CI run for a push to `main` triggers `Release`. That workflow checks out the exact tested SHA, verifies each bundle's provenance and the complete platform set, signs the tested Android APK with the pinned preview certificate while proving every ZIP payload unchanged, creates checksums and an annotated sequential tag, uploads a draft release, then publishes it. Published tags/assets are never overwritten. No release job writes to `main`. See [release policy](releases.md).
 
 GitHub settings are declared in `deploy/github/repository.json`. Run `python3 scripts/github_settings.py` using the authenticated `gro-jp` account to apply them. The script selects that token for its child process without switching the active GitHub account or changing global Git configuration.
+## Native failure diagnostics
+
+Appium runs write server and suite logs plus JSON phase reports under
+`artifacts/mobile`. Reports distinguish passed, failed, timed out and cancelled
+phases, record elapsed time and cleanup status, and omit command arguments and
+environment values. WebDriverAgent builds have a 20-minute deadline, Appium
+startup one minute, and acceptance suites 60 minutes. Long phases print a
+heartbeat every 30 seconds. A best-effort screenshot targets only the selected
+simulator or emulator and has a 15-second deadline.
+
+The supervisor creates a separate process group for each command. On success,
+failure, timeout or SIGINT/SIGTERM it stops that group, allows five seconds for
+termination, then kills remaining group members and reaps its child. It never
+uses global process or simulator resets. Services that daemonize into a new
+session are handled by their owned fixture cleanup, not by the command group.
+
+Both native CI jobs upload `native-test-results-android` / `native-test-results-ios`
+before stopping their fixtures, even on failure. Device cleanup has a 150-second
+outer deadline and backend cleanup a separate 90-second deadline; the backend is
+attempted even when the device fails. The outer device command gets 15 seconds
+to finish its nested command cleanup before forced termination. Simulator shutdown/deletion and emulator
+shutdown each have a 60-second command deadline. A failed cleanup retains its
+device ownership record and fails the job. `native-cleanup-android` /
+`native-cleanup-ios` hold cleanup phase reports and device command logs. These
+artifacts are retained for seven days; they do not include backend environment
+files or credentials.
+
+Release upgrade jobs retain current-run Appium evidence and inner cleanup
+diagnostics in `release-upgrade-<platform>`, then a separate
+`upgrade-cleanup-<platform>` artifact after final fixture cleanup, for 30 days.
+Publication still requires both native upgrade checks. Read the phase report and
+matching log to distinguish a failed assertion, timeout and cleanup failure;
+rerunning a failed lane is not evidence that the original failure was diagnosed.
+Force-killing a runner or losing the runner can prevent final reports or uploads.

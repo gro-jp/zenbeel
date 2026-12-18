@@ -18,6 +18,7 @@ import urllib.parse
 
 import appium as appium_runner
 import backend
+import cleanup
 import device
 from upgrade import prepare, verify_baseline, verify_published_certificate
 from signing import run, sdk_tools
@@ -156,13 +157,15 @@ def verify(args):
         report = read_report(report_path, args.platform, candidate)
         (state / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
     finally:
+        failed = sys.exc_info()[0] is not None
         try:
             copy_diagnostics(diagnostics_source, state / 'diagnostics', args.platform, previous_diagnostics)
         finally:
             try:
-                if (device_state / 'device.json').exists(): device.stop(device_state)
-            finally:
-                if (backend_state / 'owner.json').exists(): backend.stop(backend_state)
+                cleanup.stop_fixtures(device_state, backend_state, state / 'diagnostics/cleanup')
+            except (Exception, SystemExit):
+                if not failed: raise
+                print('Owned fixture cleanup also failed; see retained cleanup diagnostics.', file=sys.stderr)
     print(f'Release artifact {args.platform} upgrade verified; evidence: {state / "report.json"}', flush=True)
 
 

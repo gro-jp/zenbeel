@@ -6,6 +6,21 @@ version compatibility.
 
 ## Unreleased
 
+## v0.0.12 — 2026-12-18
+
+### Fixed
+
+- Appium acceptance has a 60-minute suite deadline, bounded startup and WebDriverAgent builds, heartbeat output, and separate phase reports for failures, timeouts and cancellation.
+- Owned test subprocess groups are terminated and reaped on exit; simulator/emulator cleanup is bounded and backend cleanup still runs if device cleanup fails.
+- PR and main CI retain native test logs, screenshots and results before device cleanup. Cleanup diagnostics are uploaded separately, including retained ownership records when cleanup cannot finish.
+- Release artifact upgrade verification uses the same bounded cleanup and retains current-run Appium and cleanup evidence before publication.
+
+### Validation and scope
+
+- Real-process regression tests cover failed and stalled suites, SIGTERM cancellation, stubborn descendants, server shutdown and preservation of unrelated processes. Device and fixture tests cover shutdown/delete failures and diagnostic capture failures.
+- Existing Rust, HARM, native unit/integration/e2e, Maestro, Appium, Playwright, licensing, installation and signed-artifact upgrade gates remain mandatory.
+- No application operation, database schema, encrypted vault or upload-journal format changes. iOS remains a simulator preview.
+
 ## v0.0.11 — 2026-12-18
 
 ### Added

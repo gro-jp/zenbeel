@@ -158,9 +158,19 @@ jobs:
           retention-days: 30
       - name: Stop owned upgrade fixtures
         if: always()
+        timeout-minutes: 5
         run: |
-          python3 scripts/mobile/device.py stop --state "$RUNNER_TEMP/zenbeel-release-upgrade/device"
-          python3 scripts/mobile/backend.py stop --state "$RUNNER_TEMP/zenbeel-release-upgrade/backend"
+          python3 scripts/mobile/cleanup.py \
+            --device "$RUNNER_TEMP/zenbeel-release-upgrade/device" \
+            --backend "$RUNNER_TEMP/zenbeel-release-upgrade/backend" \
+            --diagnostics "$RUNNER_TEMP/zenbeel-upgrade-cleanup"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: upgrade-cleanup-${{ matrix.platform }}
+          path: ${{ runner.temp }}/zenbeel-upgrade-cleanup
+          if-no-files-found: error
+          retention-days: 30
 
   publish:
     name: Publish verified artifacts
