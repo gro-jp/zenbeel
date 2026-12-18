@@ -40,6 +40,17 @@ def group_exists(pid):
     return True
 
 
+def signal_owned(process, signum):
+    try: os.killpg(process.pid, signum)
+    except ProcessLookupError: pass
+    except PermissionError:
+        # Darwin may race group termination with a permission check. Reap our
+        # child, then accept only a demonstrably absent group; a live group's
+        # permission failure must still fail cleanup.
+        process.poll()
+        if group_exists(process.pid): raise
+
+
 def stop_owned(process, grace):
     """The PID is also the private group ID established by start_new_session."""
     previous = {}
@@ -48,14 +59,15 @@ def stop_owned(process, grace):
             previous[signum] = signal.signal(signum, signal.SIG_IGN)
     try:
         process.poll()
-        try: os.killpg(process.pid, signal.SIGTERM)
-        except ProcessLookupError: pass
+        signal_owned(process, signal.SIGTERM)
         deadline = time.monotonic() + grace
-        while group_exists(process.pid) and time.monotonic() < deadline:
+        while True:
             process.poll()
+            if not group_exists(process.pid): break
+            if time.monotonic() >= deadline:
+                signal_owned(process, signal.SIGKILL)
+                break
             time.sleep(.02)
-        try: os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError: pass
         process.wait(timeout=5)
         process.cleanup_complete = True
     finally:

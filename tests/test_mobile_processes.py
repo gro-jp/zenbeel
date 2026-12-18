@@ -18,6 +18,31 @@ import processes
 
 
 class OwnedProcessTests(unittest.TestCase):
+    def test_live_group_permission_failure_is_not_treated_as_successful_cleanup(self):
+        process = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(60)'], start_new_session=True)
+        original = os.killpg
+        def denied(pid, value):
+            if value == signal.SIGTERM: raise PermissionError('owned fixture permission failure')
+            return original(pid, value)
+        try:
+            with patch.object(processes.os, 'killpg', side_effect=denied):
+                with self.assertRaises(PermissionError): processes.signal_owned(process, signal.SIGTERM)
+            self.assertIsNone(process.poll())
+        finally:
+            original(process.pid, signal.SIGKILL)
+            process.wait(timeout=5)
+
+    def test_darwin_permission_race_after_group_exit_is_reaped_without_false_failure(self):
+        original = os.killpg
+        for signum in [signal.SIGTERM, signal.SIGKILL]:
+            def signal_after_exit(pid, value):
+                if value == signum: raise PermissionError('Darwin exited-group race')
+                return original(pid, value)
+            with self.subTest(signal=signum), patch.object(processes.os, 'killpg', side_effect=signal_after_exit):
+                run_phase([sys.executable, '-c', 'pass'], self.log, name='exited group', timeout=5)
+            self.assertTrue(self.report()['cleanup_complete'], self.report())
+            self.assertEqual(self.report()['status'], 'passed')
+
     def test_cleanup_errors_fail_a_successful_command_but_preserve_an_existing_failure(self):
         original = processes.stop_owned
         def cleanup_error(process, grace):

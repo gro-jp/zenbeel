@@ -34,7 +34,7 @@ class AppiumLifecycleTests(unittest.TestCase):
             report = json.loads((root/'artifacts/mobile/appium-android-startup.phase.json').read_text())
             self.assertEqual(report['status'], 'timed_out')
             cleanup = json.loads((root/'artifacts/mobile/appium-android-server-cleanup.json').read_text())
-            self.assertTrue(cleanup['cleanup_complete'])
+            self.assertTrue(cleanup['cleanup_complete'], cleanup)
             self.assertFalse((root/'artifacts/mobile/appium-android-suite.log').exists())
 
     def server_environment(self, root, port):
@@ -73,9 +73,9 @@ class AppiumLifecycleTests(unittest.TestCase):
                 self.assertEqual(process.wait(timeout=5),143)
                 report=json.loads((root/'artifacts/mobile/appium-android-suite.phase.json').read_text())
                 self.assertEqual(report['status'],'cancelled')
-                self.assertTrue(report['cleanup_complete'])
+                self.assertTrue(report['cleanup_complete'], report)
                 record=json.loads((root/'artifacts/mobile/appium-android-server-cleanup.json').read_text())
-                self.assertTrue(record['cleanup_complete'])
+                self.assertTrue(record['cleanup_complete'], record)
                 for file in ['server.pid','suite.pid']:
                     with self.assertRaises(ProcessLookupError): os.kill(int((root/file).read_text()),0)
             finally:
@@ -130,7 +130,7 @@ class AppiumLifecycleTests(unittest.TestCase):
                     self.assertEqual(report['status'], 'timed_out' if timeout else 'failed')
                     self.assertIn('retained acceptance diagnostic', (root/'artifacts/mobile/appium-android-suite.log').read_text())
                     cleanup = json.loads((root/'artifacts/mobile/appium-android-server-cleanup.json').read_text())
-                    self.assertTrue(cleanup['cleanup_complete'])
+                    self.assertTrue(cleanup['cleanup_complete'], cleanup)
                     with self.assertRaises(ProcessLookupError):
                         os.kill(int((root/'server.pid').read_text()), 0)
                     with socket.socket() as probe:
