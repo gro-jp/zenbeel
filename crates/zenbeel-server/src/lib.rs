@@ -110,6 +110,7 @@ pub async fn app(config: Config) -> anyhow::Result<Router> {
         .route("/items/{id}/trash", post(trash))
         .route("/items/{id}/restore", post(restore))
         .route("/files/{id}/download", get(download))
+        .route("/files/{id}/preview", get(text_preview))
         .route("/assets/{name}", get(asset))
         .route("/favicon.svg", get(favicon))
         .route("/api/v1/rum", post(rum).layer(DefaultBodyLimit::max(8192)))
@@ -247,7 +248,7 @@ async fn items(
 }
 async fn session(State(state): State<Shared>) -> Json<Value> {
     Json(
-        json!({"mode":"local", "csrf":state.csrf, "version":env!("CARGO_PKG_VERSION"), "capabilities":["upload-idempotency-v1"]}),
+        json!({"mode":"local", "csrf":state.csrf, "version":env!("CARGO_PKG_VERSION"), "capabilities":["upload-idempotency-v1", "text-preview-v1"]}),
     )
 }
 async fn ready(State(state): State<Shared>) -> Result<Json<Value>> {
@@ -496,6 +497,46 @@ async fn restore(
     )
     .await
 }
+#[tracing::instrument(skip_all, name = "text.preview")]
+async fn text_preview(
+    State(state): State<Shared>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<zenbeel_core::TextPreview>> {
+    let item = state.db.get(LOCAL_ACTOR, id).await?;
+    let hash = item
+        .blake3_hash
+        .ok_or_else(|| AppError::invalid("Folders do not have a text preview"))?;
+    let too_large = || {
+        AppError(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Text previews are limited to 256 KiB. Download the original to open this file.".into(),
+        )
+    };
+    if item.byte_size > zenbeel_core::MAX_TEXT_PREVIEW_BYTES as i64 {
+        return Err(too_large());
+    }
+    let vault = state.vault.clone();
+    let span = tracing::Span::current();
+    let bytes = tokio::task::spawn_blocking(move || span.in_scope(|| vault.read(id, &hash)))
+        .await
+        .map_err(|_| AppError::internal())?
+        .map_err(|_| AppError::internal())?;
+    if bytes.len() as i64 != item.byte_size {
+        return Err(AppError::internal());
+    }
+    let text = zenbeel_core::preview_text(&bytes).map_err(|error| match error {
+        zenbeel_core::TextPreviewError::TooLarge => too_large(),
+        zenbeel_core::TextPreviewError::Unsupported => AppError(StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "This file is not supported UTF-8 text. Download the original to open it in another app.".into()),
+    })?;
+    Ok(Json(zenbeel_core::TextPreview {
+        id,
+        name: item.name,
+        byte_size: item.byte_size,
+        text: text.to_owned(),
+    }))
+}
+
 async fn download(State(state): State<Shared>, Path(id): Path<Uuid>) -> Result<Response> {
     let item = state.db.get(LOCAL_ACTOR, id).await?;
     let hash = item
@@ -640,6 +681,10 @@ async fn rum(
         "move",
         "restore",
         "share",
+        "preview_open",
+        "preview_close",
+        "preview_failed",
+        "text_preview",
         "connect",
         "background",
         "foreground",
@@ -655,6 +700,7 @@ async fn rum(
         "/items/{id}/trash",
         "/items/{id}/restore",
         "/files/{id}/download",
+        "/files/{id}/preview",
     ];
     let start = event
         .start

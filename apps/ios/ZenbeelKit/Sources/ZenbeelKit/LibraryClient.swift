@@ -100,11 +100,15 @@ public actor LibraryClient {
         await emit(Trace(), name: screen ? "mobile.screen" : "mobile.action", route: "/", action: action)
     }
     private func send(_ path: String, route: String? = nil, method: String = "GET", query: [URLQueryItem] = [],
-                      body: Data? = nil, type: String? = nil, uploadID: String? = nil) async throws -> Data {
+                      body: Data? = nil, type: String? = nil, uploadID: String? = nil,
+                      requiredCapability: String? = nil) async throws -> Data {
         do {
-            if csrf == nil || uploadID != nil { try await connect() }
+            if csrf == nil || uploadID != nil || requiredCapability != nil { try await connect() }
             let action = Trace()
             for attempt in 0...1 {
+                if let requiredCapability, !capabilities.contains(requiredCapability) {
+                    throw ClientError.invalid("Upgrade your workspace to Zenbeel v0.0.11 or later to read text previews.")
+                }
                 if uploadID != nil && !capabilities.contains("upload-idempotency-v1") {
                     throw ClientError.invalid("Upgrade your workspace to Zenbeel v0.0.4 or later to upload safely.")
                 }
@@ -175,5 +179,11 @@ public actor LibraryClient {
     public func download(_ id: String) async throws -> Data {
         guard UUID(uuidString: id) != nil else { throw ClientError.invalid("Invalid item.") }
         return try await send("/files/\(id)/download", route: "/files/{id}/download")
+    }
+    public func preview(_ id: String) async throws -> TextPreview {
+        guard UUID(uuidString: id) != nil else { throw ClientError.invalid("Invalid item.") }
+        let data = try await send("/files/\(id)/preview", route: "/files/{id}/preview",
+                                  requiredCapability: "text-preview-v1")
+        return try TextPreview.decode(data, id: id)
     }
 }

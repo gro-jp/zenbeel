@@ -4,7 +4,37 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 pub const MAX_UPLOAD_BYTES: usize = 25 * 1024 * 1024;
+pub const MAX_TEXT_PREVIEW_BYTES: usize = 256 * 1024;
 pub const LOCAL_ACTOR: Uuid = Uuid::from_u128(1);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TextPreviewError {
+    TooLarge,
+    Unsupported,
+}
+
+/// Borrow the exact original text; previews never truncate or repair file bytes.
+pub fn preview_text(bytes: &[u8]) -> Result<&str, TextPreviewError> {
+    if bytes.len() > MAX_TEXT_PREVIEW_BYTES {
+        return Err(TextPreviewError::TooLarge);
+    }
+    let text = std::str::from_utf8(bytes).map_err(|_| TextPreviewError::Unsupported)?;
+    if text
+        .chars()
+        .any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r'))
+    {
+        return Err(TextPreviewError::Unsupported);
+    }
+    Ok(text)
+}
+
+#[derive(Debug, Serialize)]
+pub struct TextPreview {
+    pub id: Uuid,
+    pub name: String,
+    pub byte_size: i64,
+    pub text: String,
+}
 
 pub fn new_id() -> Uuid {
     Uuid::from_bytes(ulid::Ulid::new().to_bytes())
@@ -82,6 +112,9 @@ pub struct LibraryQuery {
     #[serde(default)]
     pub trash: bool,
 }
+
+#[cfg(test)]
+mod text_preview_tests;
 
 #[cfg(test)]
 mod tests {

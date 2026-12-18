@@ -25,6 +25,28 @@ private actor LostUploadTransport: HTTPTransport {
 }
 
 @Suite("Real server integration") struct LibraryIntegrationTests {
+    @Test func textPreviewsPreserveOriginalsAndRespectTrash() async throws {
+        let address = try #require(ProcessInfo.processInfo.environment["ZENBEEL_MOBILE_URL"])
+        let client = try LibraryClient(address: address)
+        let cases: [(Data, Int)] = [(Data(), 200), (Data("家族 🦀\r\n\t<em>literal</em>".utf8), 200),
+                                   (Data([0, 255]), 415), (Data(repeating: 97, count: TextPreview.maxBytes + 1), 413)]
+        for (bytes, status) in cases {
+            let item = try await client.upload(name: "SwiftPreview-\(UUID().uuidString).txt", bytes: bytes)
+            if status == 200 {
+                let preview = try await client.preview(item.id)
+                #expect(preview.id == item.id && preview.name == item.name && preview.byteSize == item.byteSize)
+                #expect(Data(preview.text.utf8) == bytes)
+            } else {
+                do { _ = try await client.preview(item.id); Issue.record("Unsupported preview must fail") }
+                catch ClientError.http(let received, _) { #expect(received == status) }
+            }
+            #expect(try await client.download(item.id) == bytes)
+            try await client.trash(item.id)
+            do { _ = try await client.preview(item.id); Issue.record("Trash must remain inaccessible") }
+            catch ClientError.http(let received, _) { #expect(received == 404) }
+        }
+    }
+
     @Test @MainActor func lostResponseRetryKeepsOneFileAndItsOriginalReceipt() async throws {
         let address = try #require(ProcessInfo.processInfo.environment["ZENBEEL_MOBILE_URL"])
         let transport = LostUploadTransport()

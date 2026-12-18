@@ -74,6 +74,12 @@ import XCTest
         search(app, for: name)
         XCTAssertTrue(app.buttons["item_\(name)"].waitForExistence(timeout: 20))
         tap(app, "item_\(name)")
+        tap(app, "preview_item")
+        XCTAssertTrue(app.staticTexts["preview_content"].waitForExistence(timeout: 30))
+        XCTAssertEqual(app.staticTexts["preview_content"].label, "Native XCTest bytes")
+        tap(app, "close_preview")
+        XCTAssertFalse(app.staticTexts["preview_content"].exists)
+        tap(app, "item_\(name)")
         tap(app, "rename_item")
         let renamed = "Renamed-\(name)"
         let input = app.textFields["name_input"]

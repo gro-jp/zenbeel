@@ -6,6 +6,8 @@ use sqlx::{Connection, PgConnection};
 use tower::ServiceExt;
 use zenbeel_server::{Config, app};
 
+#[path = "http/text_preview.rs"]
+mod text_preview;
 #[path = "http/upload_retry.rs"]
 mod upload_retry;
 
@@ -181,6 +183,7 @@ async fn web_and_api_cover_real_local_file_operations_and_security() {
         "application/octet-stream"
     );
     assert_eq!(download.bytes().await.unwrap().as_ref(), bytes);
+    text_preview::acceptance(&client, &base, csrf, id, folder_id, &config).await;
     let listing: Value = client
         .get(format!("{base}/api/v1/items"))
         .query(&[("q", &filename)])

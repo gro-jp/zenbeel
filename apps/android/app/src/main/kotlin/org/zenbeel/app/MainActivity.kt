@@ -161,6 +161,7 @@ class MainActivity : ComponentActivity() {
                 else {
                     TextButton({ name = item.name; editor = "rename" }, modifier = Modifier.testTag("rename_item")) { Text("Rename") }
                     if (!item.isFolder) {
+                        TextButton({ model.readText(item); selected = null }, modifier = Modifier.testTag("preview_item")) { Text("Read text") }
                         TextButton({ editor = "move" }, modifier = Modifier.testTag("move_item")) { Text("Move") }
                         TextButton({ model.download(item); selected = null }, modifier = Modifier.testTag("share_item")) { Text("Download / Share") }
                     }
@@ -193,5 +194,6 @@ class MainActivity : ComponentActivity() {
         })
     }
     model.draft?.let { UploadReview(it, model) }
+    model.preview?.let { TextPreviewView(it, model::closePreview) }
     if (model.importReviewVisible) model.importReview?.let { UploadReview(it.draft, model, it) }
 }

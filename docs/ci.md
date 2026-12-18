@@ -185,6 +185,14 @@ The Swift license gate checks pinned source, crypto binary hashes and notices in
 the built app; packaging checks dependency notices in both native artifacts.
 Native tests verify image privacy and generated scan PDFs. Physical iOS
 camera capture requires supported hardware; simulator CI does not claim that coverage.
+Read-only text previews are exercised by native unit/integration tests, XCTest/Compose,
+Maestro and Appium on both platforms, and Playwright in all three browser engines.
+Acceptance includes exact Unicode, empty files, unsupported binary data, the 256 KiB
+limit, literal rendering and closing. Native OTLP evidence must include preview
+open/close/failure actions and a preview screen, plus a preview request linked to
+its server span with the same route and session. Server tests additionally cover
+RLS isolation, Trash, damaged originals and unchanged downloads.
+
 See [mobile setup and scope](mobile.md).
 
 Use Python Playwright and the Python Appium client for repository test code.

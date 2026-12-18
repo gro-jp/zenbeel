@@ -7,6 +7,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LibraryIntegrationTest {
+    @Test fun textPreviewsPreserveOriginalsAndRespectTrash() = runBlocking {
+        val client = LibraryClient(requireNotNull(System.getenv("ZENBEEL_MOBILE_URL")))
+        listOf(byteArrayOf() to 200, "家族 🦀\r\n\t<em>literal</em>".toByteArray() to 200,
+            byteArrayOf(0, -1) to 415, ByteArray(TextPreview.MAX_BYTES + 1) { 97 } to 413).forEach { (bytes, status) ->
+            val item = client.upload("KotlinPreview-" + UUID.randomUUID() + ".txt", bytes)
+            if (status == 200) {
+                val preview = client.preview(item.id)
+                assertEquals(item.id, preview.id); assertEquals(item.name, preview.name); assertEquals(item.byteSize, preview.byteSize)
+                assertArrayEquals(bytes, preview.text.toByteArray())
+            } else {
+                try { client.preview(item.id); fail("Unsupported preview must fail") }
+                catch (failure: ClientException) { assertEquals(status, failure.status) }
+            }
+            assertArrayEquals(bytes, client.download(item.id))
+            client.trash(item.id)
+            try { client.preview(item.id); fail("Trash must remain inaccessible") }
+            catch (failure: ClientException) { assertEquals(404, failure.status) }
+        }
+    }
+
     @Test fun lostResponseRetryKeepsOneFileAndItsOriginalReceipt() = runBlocking {
         val address = requireNotNull(System.getenv("ZENBEEL_MOBILE_URL"))
         val network = UrlTransport()
